@@ -40309,10 +40309,29 @@ if (hamburgerToggleBtn && hamburgerDropdown) {
 // fetchAndUpdateHistoryUI / renderHistoryList は other.html へ移動済み
 
 function loadSaveData() {
+  const bakKey = GAME_CONFIG.storageKey + '_bak';
+  let parsed = null;
   try {
     const raw = localStorage.getItem(GAME_CONFIG.storageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
+    if (raw) parsed = JSON.parse(raw);
+  } catch (e) {
+    console.warn('Primary save corrupted, trying backup:', e);
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    try {
+      const bakRaw = localStorage.getItem(bakKey);
+      if (bakRaw) {
+        parsed = JSON.parse(bakRaw);
+        if (parsed && typeof parsed === 'object') {
+          localStorage.setItem(GAME_CONFIG.storageKey, bakRaw);
+        }
+      }
+    } catch (e2) {
+      console.warn('Backup save load failed:', e2);
+    }
+  }
+  try {
+    if (parsed && typeof parsed === 'object') {
       saveData = { ...saveData, ...parsed };
       if (!saveData.counts) saveData.counts = {};
       if (!saveData.totalCounts) saveData.totalCounts = {};
@@ -40320,7 +40339,6 @@ function loadSaveData() {
       if (!saveData.charLimitBreaks) saveData.charLimitBreaks = {};
       if (!saveData.unlocked) saveData.unlocked = new Array();
 
-      // 既存データの累計獲得数を自動補完（現在所持数 + 凸で消費済みの数）
       const lbConsumedCum = new Array(0, 1000, 3000, 7000, 13000, 23000);
       Object.keys(saveData.counts).forEach(k => {
         const curC = Number(saveData.counts[k]) || 0;
@@ -40341,7 +40359,7 @@ function loadSaveData() {
       recalculateBuffs();
     }
   } catch (e) {
-    console.warn('Save load failed:', e);
+    console.warn('Save hydrate failed:', e);
   }
 }
 loadSaveData();
@@ -40355,15 +40373,25 @@ function clampSafeCurrency(val, allowNegative = false) {
 }
 
 function persistSaveData() {
-  try {
-    saveData.earnedPt = clampSafeCurrency(saveData.earnedPt, false);
-    saveData.spentPt  = clampSafeCurrency(saveData.spentPt, false);
-    saveData.banana   = clampSafeCurrency(saveData.banana, false);
-    saveData.debt     = clampSafeCurrency(saveData.debt, true);
+  saveData.earnedPt = clampSafeCurrency(saveData.earnedPt, false);
+  saveData.spentPt  = clampSafeCurrency(saveData.spentPt, false);
+  saveData.banana   = clampSafeCurrency(saveData.banana, false);
+  saveData.debt     = clampSafeCurrency(saveData.debt, true);
 
-    localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(saveData));
+  const jsonStr = JSON.stringify(saveData);
+  const bakKey = GAME_CONFIG.storageKey + '_bak';
+  try {
+    localStorage.setItem(GAME_CONFIG.storageKey, jsonStr);
+    try { localStorage.setItem(bakKey, jsonStr); } catch (bakErr) {}
   } catch (e) {
-    console.warn('Save persist failed:', e);
+    try {
+      localStorage.removeItem('nogamin_master_snapshot_v1');
+      localStorage.removeItem('nogamin_friend_list_cache');
+      localStorage.removeItem('nogamin_char_catalog_map');
+      localStorage.setItem(GAME_CONFIG.storageKey, jsonStr);
+    } catch (retryErr) {
+      console.warn('Save persist failed after cache purge:', retryErr);
+    }
   }
 }
 
@@ -46842,13 +46870,26 @@ if (Array.isArray(window.__earlyBootErrors) && window.__earlyBootErrors.length >
   failAlchemyBootLoader(joinedEarly);
 }
 
+function isPreBootModalBlockingNow() {
+  return !!(
+    document.getElementById('legalDocsModal')?.classList.contains('open') ||
+    document.getElementById('nameSetupModal')?.classList.contains('open') ||
+    document.getElementById('forceReloadModal')?.classList.contains('open') ||
+    window._bootIgnitionGateReason ||
+    window._bootUpdateHold
+  );
+}
+
 function startBootTimeoutWatchdog() {
   clearTimeout(bootTimeoutWatchdog);
   bootTimeoutWatchdog = setTimeout(() => {
-    if (!isBootFinished) {
-      failAlchemyBootLoader('TIMEOUT: サーバーからの応答が45秒以上ありませんでした。電波状況を確認して再読み込みしてください。');
+    if (isBootFinished) return;
+    if (isPreBootModalBlockingNow()) {
+      startBootTimeoutWatchdog();
+      return;
     }
-  }, 45000);
+    failAlchemyBootLoader('TIMEOUT: サーバーからの応答が60秒以上ありませんでした。電波状況を確認して再読み込みしてください。');
+  }, 60000);
 }
 
 // ============================================================================
@@ -47080,6 +47121,9 @@ function startBootMasterLoad() {
         return;
       }
 
+      clearInterval(bootTimer);
+      clearTimeout(bootTimeoutWatchdog);
+
       const startBootReleaseAfterOnboarding = () => {
         if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
       };
@@ -47103,7 +47147,42 @@ function startBootMasterLoad() {
         if (attemptNum <= 2) {
           const msgEl = document.getElementById('bootStatusMsg');
           if (msgEl) msgEl.textContent = `通信再試行中（リトライ ${attemptNum}/2）`;
-          setTimeout(() => requestMasterAttempt(attemptNum + 1), 800);
+          setTimeout(() => requestMasterAttempt(attemptNum + 1), 900);
+          return;
+        }
+        if (cachedMaster && Array.isArray(cachedMaster.characters) && cachedMaster.characters.length > 0) {
+          console.warn('オフラインキャッシュモードで起動します:', err);
+          window._isOfflineCacheBoot = true;
+          SPECIAL_NAMES = cachedMaster.characters;
+          SHOP_PACKAGES = cachedMaster.shopPackages || [];
+          GACHA_SHOP_PACKAGES = cachedMaster.gachaShopPackages || [];
+          POPUP_DATA = cachedMaster.popups || {};
+          LOGIN_BONUSES_MASTER = cachedMaster.loginBonuses || [];
+          NG_WORD_LIST = cachedMaster.ngWords || [];
+          if (Array.isArray(cachedMaster.equipments)) window.EQUIP_MASTER_LIST = cachedMaster.equipments;
+
+          renderWallet();
+          renderLog();
+          renderDex();
+          if (typeof window.refreshPartnerWhisperBubble === 'function') window.refreshPartnerWhisperBubble(true);
+          if (typeof window.renderActivePickupBanner === 'function') window.renderActivePickupBanner();
+          if (typeof window.updateNogaminOddsPanel === 'function') window.updateNogaminOddsPanel();
+          renderWastedTime();
+          renderGachaShopList();
+          updateFreeRollButtonUI();
+
+          roll.disabled = false;
+          bulkRollBtn.disabled = false;
+          autoRollBtn.disabled = false;
+          caption.textContent = '📡 オフラインキャッシュモード稼働中（電波回復後に自動同期します）';
+
+          clearInterval(bootTimer);
+          clearTimeout(bootTimeoutWatchdog);
+          window.enqueuePostBootTask(() => {
+            checkPlayerNameAndInit();
+            celebrate('📡 通信失敗のためローカルキャッシュから起動しました（一部オンライン機能制限中）', 4500);
+          });
+          if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
           return;
         }
         console.error('マスターデータ取得失敗:', err);

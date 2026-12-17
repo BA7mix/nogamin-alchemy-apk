@@ -260,9 +260,9 @@ public class MainActivity extends AppCompatActivity {
             try {
                 SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
                 String sig = prefs.getString("bundle_sig", "bundled");
-                return "{\"verCode\":" + 11 + ",\"verName\":\"6.2.11\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
+                return "{\"verCode\":" + 12 + ",\"verName\":\"6.2.12\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
             } catch (Exception e) {
-                return "{\"verCode\":" + 11 + ",\"verName\":\"6.2.11\",\"otaSig\":\"\"}";
+                return "{\"verCode\":" + 12 + ",\"verName\":\"6.2.12\",\"otaSig\":\"\"}";
             }
         }
 
@@ -415,7 +415,7 @@ public class MainActivity extends AppCompatActivity {
         });
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.11");
+        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.12");
         s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true);
         s.setSupportZoom(true); s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
@@ -517,7 +517,7 @@ public class MainActivity extends AppCompatActivity {
     private void ensureInitialAssetsCopied(File wwwDir) {
         if (!wwwDir.exists()) wwwDir.mkdirs();
         SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
-        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 11;
+        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 12;
         File idxFile = new File(wwwDir, "index.html");
         if (savedVer == curVer && idxFile.exists() && idxFile.length() > 1000) return;
         prefs.edit().putInt("apk_ver_code", curVer).remove("bundle_sig").apply();
@@ -545,7 +545,7 @@ public class MainActivity extends AppCompatActivity {
                 prefs.edit().putString("bundle_sig", newSig).apply();
                 runOnUiThread(() -> {
                     if (webView == null) return;
-                    String checkSafeJs = "(function(){try{if((typeof busy!=='undefined'&&busy)||(typeof isAutoRolling!=='undefined'&&isAutoRolling))return 'BUSY';if(document.body&&(document.body.classList.contains('story-modal-active')||document.body.classList.contains('high-reach-active')))return 'BUSY';if(document.querySelector('#soundRoomModal.open,#fishingModal.open,#pvpArenaModal.open,#raidBattleModal.open,#rtBattleModal.open,#storyBattleModal.open,#arcadePlayPopup.open'))return 'BUSY';return 'SAFE';}catch(e){return 'SAFE';}})();";
+                    String checkSafeJs = "(function(){try{var bl=document.getElementById('alchemyBootLoader');if(bl&&!bl.classList.contains('is-hidden-completely'))return 'BUSY';if(typeof saveData!=='undefined'&&(!saveData.playerName||!saveData.playerName.trim()))return 'BUSY';if((typeof busy!=='undefined'&&busy)||(typeof isAutoRolling!=='undefined'&&isAutoRolling))return 'BUSY';if(document.body&&(document.body.classList.contains('story-modal-active')||document.body.classList.contains('high-reach-active')))return 'BUSY';if(document.querySelector('.modal-overlay.open'))return 'BUSY';return 'SAFE';}catch(e){return 'BUSY';}})();";
                     webView.evaluateJavascript(checkSafeJs, stateVal -> {
                         if (webView == null) return;
                         if (stateVal != null && stateVal.contains("SAFE")) { Toast.makeText(MainActivity.this, "✨ 最新データを取得しました！自動再起動します...", Toast.LENGTH_SHORT).show(); webView.postDelayed(() -> { if (webView != null) webView.loadUrl("https://appassets.androidplatform.net/www/index.html"); }, 650L); }
