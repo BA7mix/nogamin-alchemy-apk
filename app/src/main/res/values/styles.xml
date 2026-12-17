@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppBootDarkTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#070614</item>
+        <item name="android:colorBackground">#070614</item>
+        <item name="android:statusBarColor">#070614</item>
+        <item name="android:navigationBarColor">#070614</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

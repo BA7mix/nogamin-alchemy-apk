@@ -1,0 +1,2422 @@
+<script>
+// ============================================================================
+// 【汎用：ボス3曲（mid_boss / heroic_boss / final_boss）パラアウトMIDI＆ZIP出力】
+// ============================================================================
+(function setupBossBgmMidiExporter() {
+  const TPQ = 480;
+
+  function appendVarLen(outArr, value) {
+    let v = Math.max(0, Math.floor(Number(value) || 0));
+    const stack = new Array();
+    stack.push(v & 0x7F);
+    while ((v >>>= 7) > 0) {
+      stack.push((v & 0x7F) | 0x80);
+    }
+    for (let i = stack.length - 1; i >= 0; i--) {
+      outArr.push(stack.at(i));
+    }
+  }
+
+  function pushUint32BE(arr, val) {
+    arr.push((val >>> 24) & 0xFF, (val >>> 16) & 0xFF, (val >>> 8) & 0xFF, val & 0xFF);
+  }
+
+  function pushUint16BE(arr, val) {
+    arr.push((val >>> 8) & 0xFF, val & 0xFF);
+  }
+
+  function freqToMidiNote(freq) {
+    const f = Number(freq) || 0;
+    if (f <= 0) return -1;
+    const n = Math.round(69 + 12 * Math.log2(f / 440));
+    return Math.max(12, Math.min(120, n));
+  }
+
+  function encodeAsciiBytes(str) {
+    const s = String(str || '');
+    const out = new Array();
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      out.push(code <= 0x7F ? code : 0x5F);
+    }
+    return out;
+  }
+
+  function buildTrackChunk(events, trackName, useCh, program, endTick) {
+    const raw = new Array();
+    const nameBytes = encodeAsciiBytes(trackName);
+    raw.push(0x00, 0xFF, 0x03);
+    appendVarLen(raw, nameBytes.length);
+    for (let i = 0; i < nameBytes.length; i++) raw.push(nameBytes.at(i));
+
+    if (typeof program === 'number' && useCh !== 9) {
+      raw.push(0x00, 0xC0 | (useCh & 0x0F), program & 0x7F);
+    }
+
+    const sorted = events.slice().sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
+    let lastTick = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const ev = sorted.at(i);
+      const tick = Math.max(lastTick, Math.round(ev.tick));
+      const delta = tick - lastTick;
+      lastTick = tick;
+      appendVarLen(raw, delta);
+      const b0 = (ev.status & 0xF0) | (useCh & 0x0F);
+      raw.push(b0, ev.data1 & 0x7F, ev.data2 & 0x7F);
+    }
+
+    const finalTick = Math.max(lastTick, Math.round(endTick || lastTick));
+    appendVarLen(raw, finalTick - lastTick);
+    raw.push(0xFF, 0x2F, 0x00);
+
+    const chunk = new Array(0x4D, 0x54, 0x72, 0x6B);
+    pushUint32BE(chunk, raw.length);
+    for (let i = 0; i < raw.length; i++) chunk.push(raw.at(i));
+    return chunk;
+  }
+
+  function buildTempoTrackChunk(mpqn, num, denPow2, endTick) {
+    const raw = new Array();
+    raw.push(0x00, 0xFF, 0x51, 0x03, (mpqn >>> 16) & 0xFF, (mpqn >>> 8) & 0xFF, mpqn & 0xFF);
+    raw.push(0x00, 0xFF, 0x58, 0x04, num & 0xFF, denPow2 & 0xFF, 24, 8);
+    const finalTick = Math.max(0, Math.round(endTick || 0));
+    appendVarLen(raw, finalTick);
+    raw.push(0xFF, 0x2F, 0x00);
+
+    const chunk = new Array(0x4D, 0x54, 0x72, 0x6B);
+    pushUint32BE(chunk, raw.length);
+    for (let i = 0; i < raw.length; i++) chunk.push(raw.at(i));
+    return chunk;
+  }
+
+  function buildSmfBinary(mpqn, num, denPow2, tracks, endTick, forceCh0) {
+    const fileBytes = new Array(0x4D, 0x54, 0x68, 0x64);
+    pushUint32BE(fileBytes, 6);
+    pushUint16BE(fileBytes, 1);
+    pushUint16BE(fileBytes, tracks.length + 1);
+    pushUint16BE(fileBytes, TPQ);
+
+    const tempoChunk = buildTempoTrackChunk(mpqn, num, denPow2, endTick);
+    for (let i = 0; i < tempoChunk.length; i++) fileBytes.push(tempoChunk.at(i));
+
+    for (let t = 0; t < tracks.length; t++) {
+      const tr = tracks.at(t);
+      const ch = forceCh0 ? 0 : (tr.channel & 0x0F);
+      const trChunk = buildTrackChunk(tr.events, tr.name, ch, tr.program, endTick);
+      for (let i = 0; i < trChunk.length; i++) fileBytes.push(trChunk.at(i));
+    }
+    return new Uint8Array(fileBytes);
+  }
+
+  function addNote(events, noteNum, startTick, durTick, velocity) {
+    if (noteNum < 0) return;
+    const n = noteNum & 0x7F;
+    const vel = Math.max(1, Math.min(127, Math.round(velocity)));
+    const st = Math.max(0, Math.round(startTick));
+    const ed = Math.max(st + 1, Math.round(startTick + durTick));
+    events.push({ tick: st, order: 1, status: 0x90, data1: n, data2: vel });
+    events.push({ tick: ed, order: 0, status: 0x80, data1: n, data2: 0 });
+  }
+
+  function addPowerChord(events, rootFreq, startTick, durTick, velocity) {
+    const rNote = freqToMidiNote(rootFreq);
+    if (rNote < 0) return;
+    addNote(events, rNote, startTick, durTick, velocity);
+    addNote(events, rNote + 7, startTick, durTick, Math.round(velocity * 0.88));
+  }
+
+  function generateMidBossParts() {
+    const cfg = window.MID_BOSS_CELTIC_DATA;
+    const ticksPerStep = 240;
+    const mpqn = Math.round(cfg.stepDur * 2 * 1000000);
+    const totalTicks = 144 * ticksPerStep;
+
+    const leadEv = new Array();
+    const rhyEv = new Array();
+    const harpEv = new Array();
+    const pianoEv = new Array();
+    const brassEv = new Array();
+    const drumEv = new Array();
+
+    for (let s = 0; s < 144; s++) {
+      const barIdx = Math.floor(s / 12);
+      const stepInBar = s % 12;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 110.00;
+      const isClimax = (barIdx >= 4 && barIdx < 8);
+      const isGrandFinale = (barIdx >= 8);
+
+      const isHeavyBeat = (stepInBar === 0 || stepInBar === 6);
+      const isDriveKick = (isClimax || isGrandFinale)
+        ? (stepInBar !== 3 && stepInBar !== 9)
+        : (stepInBar === 0 || stepInBar === 2 || stepInBar === 5 || stepInBar === 6 || stepInBar === 8 || stepInBar === 11);
+
+      if (isDriveKick) addNote(drumEv, 36, st, 120, isHeavyBeat ? 118 : 92);
+      if (isHeavyBeat) addNote(drumEv, 41, st, 180, 96);
+      if (stepInBar === 3 || stepInBar === 9) {
+        addNote(drumEv, 38, st, 140, 114);
+        addNote(drumEv, 60, st, 110, 82);
+      }
+      if (barIdx === 11 && stepInBar >= 6 && stepInBar % 2 === 0) {
+        addNote(drumEv, 45, st, 140, 102);
+      }
+      if (stepInBar === 0 && (barIdx === 0 || barIdx === 4 || barIdx === 8)) {
+        addNote(drumEv, 49, st, 360, 112);
+      } else if (isClimax || isGrandFinale) {
+        if (stepInBar === 0 || stepInBar === 2 || stepInBar === 3 || stepInBar === 5 || stepInBar === 6 || stepInBar === 8 || stepInBar === 9 || stepInBar === 11) {
+          addNote(drumEv, 51, st, 180, (stepInBar % 3 === 0) ? 95 : 74);
+        }
+      } else if (stepInBar % 3 === 0) {
+        addNote(drumEv, 42, st, 120, 86);
+      }
+
+      const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 9);
+      addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 108 : 82);
+
+      if (stepInBar === 0 && (isClimax || isGrandFinale)) {
+        addNote(brassEv, freqToMidiNote(rootFreq * 2), st, ticksPerStep * 5.8, 92);
+      }
+
+      const arpArr = cfg.jigArp[rootFreq] || cfg.jigArp[110.00];
+      const arpFreq = arpArr.at(stepInBar) || 220.00;
+      addNote(harpEv, freqToMidiNote(arpFreq), st, ticksPerStep * 1.05, 86);
+
+      if (stepInBar % 2 === 0) {
+        addNote(pianoEv, freqToMidiNote(arpFreq * 2), st, ticksPerStep * 1.15, 82);
+      }
+
+      const melFreq = cfg.melody.at(s) || 0;
+      if (melFreq > 0) {
+        let holdSteps = 1;
+        while (s + holdSteps < 144 && cfg.melody.at(s + holdSteps) === 0 && holdSteps < 6) {
+          holdSteps++;
+        }
+        const durTicks = ticksPerStep * holdSteps * 0.95;
+        addNote(leadEv, freqToMidiNote(melFreq), st, durTicks, 114);
+        if (isGrandFinale) {
+          addNote(brassEv, freqToMidiNote(melFreq * 0.5), st, durTicks, 94);
+        }
+      }
+    }
+
+    return {
+      folder: '01_mid_boss',
+      mpqn,
+      num: 6,
+      denPow2: 3,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',   name: 'Lead Melody',   channel: 0, program: 30, events: leadEv },
+        { file: '02_Rhythm_Guitar.mid', name: 'Rhythm Guitar', channel: 1, program: 29, events: rhyEv },
+        { file: '03_Harpsichord.mid',   name: 'Harpsichord',   channel: 2, program: 6,  events: harpEv },
+        { file: '04_Grand_Piano.mid',   name: 'Grand Piano',   channel: 3, program: 0,  events: pianoEv },
+        { file: '05_Brass_Strings.mid', name: 'Brass Strings', channel: 4, program: 61, events: brassEv },
+        { file: '06_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+  function generateHeroicBossParts() {
+    const cfg = window.HEROIC_FINAL_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = 192 * ticksPerStep;
+
+    const leadEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < 192; s++) {
+      const barIdx = Math.floor(s / 8);
+      const stepInBar = s % 8;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 110.00;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+      const isIntro = (barIdx < 2);
+      const isChorus = (barIdx >= 8 && barIdx < 22);
+      const isKeyUpSuper = (barIdx >= 16 && barIdx < 22);
+      const isOutroBridge = (barIdx >= 22);
+
+      const isDoubleBass = isChorus || isIntro || (stepInBar % 2 === 0) || (stepInBar === 3);
+      if (isDoubleBass) addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 116 : 90);
+      if (stepInBar === 2 || stepInBar === 6) addNote(drumEv, 38, st, 110, 116);
+      if (stepInBar === 0 && (barIdx === 0 || barIdx === 2 || barIdx === 8 || barIdx === 16 || barIdx === 22)) {
+        addNote(drumEv, 49, st, 320, 112);
+        addNote(drumEv, 41, st, 180, 100);
+      } else {
+        addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 92 : 70);
+      }
+
+      const bassOct = (stepInBar === 7) ? 2.0 : 1.0;
+      addNote(bassEv, freqToMidiNote(rootFreq * bassOct), st, ticksPerStep * 0.90, (stepInBar === 0 || stepInBar === 4) ? 110 : 88);
+
+      const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+      addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 108 : 80);
+
+      if (stepInBar === 0 && (isIntro || isChorus || isOutroBridge)) {
+        addNote(choirEv, freqToMidiNote(chord.at(0) || 220.00), st, ticksPerStep * 7.5, isKeyUpSuper ? 98 : 86);
+        addNote(choirEv, freqToMidiNote(chord.at(2) || 329.63), st, ticksPerStep * 7.5, isKeyUpSuper ? 98 : 86);
+      }
+
+      const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 220.00;
+      addNote(arpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 0.90, isChorus ? 92 : 78);
+
+      const mel = cfg.melodyMap[s];
+      if (mel) {
+        const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+        addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, isChorus ? 118 : 110);
+        addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, isKeyUpSuper ? 102 : 90);
+      }
+    }
+
+    return {
+      folder: '02_heroic_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',   name: 'Lead Melody',   channel: 0, program: 30, events: leadEv },
+        { file: '02_Rhythm_Guitar.mid', name: 'Rhythm Guitar', channel: 1, program: 29, events: rhyEv },
+        { file: '03_Metal_Bass.mid',    name: 'Metal Bass',    channel: 2, program: 34, events: bassEv },
+        { file: '04_Fast_Arp.mid',      name: 'Fast Arp',      channel: 3, program: 46, events: arpEv },
+        { file: '05_Choir_Brass.mid',   name: 'Choir Brass',   channel: 4, program: 52, events: choirEv },
+        { file: '06_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateFinalBossParts() {
+    const cfg = window.FINAL_BOSS_GENESIS_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = 208 * ticksPerStep;
+
+    const leadEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const drumEv = new Array();
+
+    const ffPattern = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < 208; s++) {
+      const barIdx = Math.floor(s / 8);
+      const stepInBar = s % 8;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 73.42;
+      const choirSet = cfg.choirChords.at(barIdx) || cfg.choirChords.at(0);
+
+      const isAdventIntro = (barIdx < 4);
+      const isKeyUpClimax = (barIdx >= 12 && barIdx < 24);
+      const isGrandFinale = (barIdx >= 18 && barIdx < 24);
+      const isOutroBridge = (barIdx >= 24);
+
+      if (stepInBar === 0) {
+        const choirDur = ticksPerStep * 7.6;
+        const cVel = (isAdventIntro || isOutroBridge) ? 106 : (isGrandFinale ? 96 : 86);
+        addNote(choirEv, freqToMidiNote(choirSet.at(0) || 293.66), st, choirDur, cVel);
+        addNote(choirEv, freqToMidiNote(choirSet.at(1) || 349.23), st, choirDur, cVel);
+        addNote(choirEv, freqToMidiNote(choirSet.at(3) || 587.33), st, choirDur, Math.round(cVel * 0.9));
+
+        addNote(organEv, freqToMidiNote(rootFreq * 2), st, ticksPerStep * 7.5, (isAdventIntro || isOutroBridge) ? 108 : 88);
+      }
+
+      if (isAdventIntro || isOutroBridge) {
+        if (stepInBar === 0 || stepInBar === 4) {
+          addNote(drumEv, 41, st, 220, 110);
+          addNote(bassEv, freqToMidiNote(rootFreq), st, ticksPerStep * 3.8, 108);
+          addNote(organEv, freqToMidiNote(choirSet.at(0) || 293.66), st, ticksPerStep * 3.6, 86);
+          addNote(organEv, freqToMidiNote(choirSet.at(2) || 440.00), st, ticksPerStep * 3.6, 86);
+        }
+        if (stepInBar % 2 === 0) {
+          const arpIdx = Math.floor(stepInBar / 2) % 4;
+          const arpFreq = choirSet.at(arpIdx) || 440.00;
+          addNote(arpEv, freqToMidiNote(arpFreq * 2), st, ticksPerStep * 1.8, 92);
+        }
+        if ((barIdx === 3 || barIdx === 25) && stepInBar >= 4) {
+          addNote(drumEv, 41, st, 120, 96 + (stepInBar - 4) * 6);
+          addNote(drumEv, 38, st, 110, 90 + (stepInBar - 4) * 8);
+        }
+      } else {
+        if (isKeyUpClimax || stepInBar === 0 || stepInBar === 3 || stepInBar === 4 || stepInBar === 6) {
+          addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 114 : 90);
+        }
+        if (stepInBar === 2 || stepInBar === 6) {
+          addNote(drumEv, 38, st, 110, 114);
+        }
+        if (stepInBar === 0 && (barIdx === 4 || barIdx === 8 || barIdx === 12 || barIdx === 18)) {
+          addNote(drumEv, 49, st, 320, 110);
+          addNote(drumEv, 41, st, 180, 102);
+        } else {
+          addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 88 : 68);
+        }
+
+        addNote(bassEv, freqToMidiNote(rootFreq), st, ticksPerStep * 0.90, (stepInBar === 0 || stepInBar === 4) ? 106 : 84);
+        const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+        addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 106 : 78);
+
+        const noteSlot = ffPattern.at(stepInBar) || 0;
+        const ffBaseFreq = choirSet.at(noteSlot) || 440.00;
+        const halfStep = Math.floor(ticksPerStep / 2);
+        addNote(arpEv, freqToMidiNote(ffBaseFreq * 2), st, halfStep * 0.9, 92);
+        addNote(arpEv, freqToMidiNote(ffBaseFreq * 2), st + halfStep, halfStep * 0.9, 88);
+      }
+
+      const mel = cfg.melodyMap[s];
+      if (mel) {
+        const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+        addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, isGrandFinale ? 118 : 112);
+      }
+    }
+
+    return {
+      folder: '03_final_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0, program: 30, events: leadEv },
+        { file: '02_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 1, program: 29, events: rhyEv },
+        { file: '03_Sub_Bass.mid',        name: 'Sub Bass',        channel: 2, program: 33, events: bassEv },
+        { file: '04_FF_16th_Arp.mid',     name: 'FF 16th Arp',     channel: 3, program: 46, events: arpEv },
+        { file: '05_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 4, program: 52, events: choirEv },
+        { file: '06_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 5, program: 19, events: organEv },
+        { file: '07_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateStoryMenuParts() {
+    const cfg = window.STORY_MENU_DATA || {
+      stepDur: 0.238,
+      chords: new Array(
+        new Array(220.00, 261.63, 329.63),
+        new Array(174.61, 220.00, 261.63),
+        new Array(130.81, 196.00, 261.63),
+        new Array(164.81, 207.65, 246.94),
+        new Array(220.00, 261.63, 329.63),
+        new Array(146.83, 220.00, 293.66),
+        new Array(196.00, 246.94, 293.66),
+        new Array(164.81, 207.65, 246.94),
+        new Array(130.81, 196.00, 261.63),
+        new Array(196.00, 246.94, 293.66),
+        new Array(220.00, 261.63, 329.63),
+        new Array(164.81, 196.00, 246.94),
+        new Array(174.61, 220.00, 261.63),
+        new Array(130.81, 196.00, 261.63),
+        new Array(146.83, 220.00, 293.66),
+        new Array(164.81, 207.65, 246.94),
+        new Array(174.61, 220.00, 261.63),
+        new Array(196.00, 246.94, 293.66),
+        new Array(164.81, 207.65, 246.94),
+        new Array(220.00, 261.63, 329.63)
+      ),
+      melody: new Array(
+        659.25, 0, 523.25, 493.88, 440.00, 0,
+        523.25, 0, 440.00, 392.00, 349.23, 0,
+        392.00, 0, 440.00, 493.88, 523.25, 659.25,
+        493.88, 0, 0, 0, 415.30, 493.88,
+        880.00, 0, 783.99, 659.25, 587.33, 0,
+        698.46, 0, 659.25, 587.33, 523.25, 0,
+        587.33, 0, 493.88, 392.00, 493.88, 587.33,
+        659.25, 0, 0, 493.88, 0, 0,
+        523.25, 0, 659.25, 783.99, 1046.50, 0,
+        987.77, 0, 783.99, 880.00, 987.77, 0,
+        880.00, 0, 783.99, 659.25, 523.25, 0,
+        587.33, 0, 659.25, 783.99, 0, 0,
+        880.00, 0, 987.77, 1046.50, 880.00, 0,
+        783.99, 0, 659.25, 523.25, 587.33, 659.25,
+        698.46, 0, 659.25, 587.33, 523.25, 587.33,
+        659.25, 0, 0, 783.99, 0, 0,
+        698.46, 0, 659.25, 587.33, 523.25, 0,
+        587.33, 0, 659.25, 783.99, 880.00, 0,
+        830.61, 0, 659.25, 493.88, 0, 0,
+        440.00, 0, 0, 587.33, 0, 0
+      )
+    };
+
+    const ticksPerStep = 240;
+    const mpqn = Math.round(cfg.stepDur * 2 * 1000000);
+    const totalTicks = 120 * ticksPerStep;
+
+    const leadEv = new Array();
+    const bellEv = new Array();
+    const harpEv = new Array();
+    const arpEv = new Array();
+    const strEv = new Array();
+    const bassBrassEv = new Array();
+
+    for (let s = 0; s < 120; s++) {
+      const barIdx = Math.floor(s / 6);
+      const beatInBar = s % 6;
+      const st = s * ticksPerStep;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+      const isSecondHalf = (barIdx >= 8 && barIdx < 16);
+      const isBridge = (barIdx >= 16);
+
+      const arpNote = chord.at(beatInBar % 3) || 220.00;
+      const arpOct = beatInBar >= 3 ? 2.0 : 1.0;
+      addNote(arpEv, freqToMidiNote(arpNote * arpOct), st, ticksPerStep * 1.6, isBridge ? 76 : 68);
+
+      if (beatInBar === 0) {
+        const rootLow = (chord.at(0) || 220) * 0.5;
+        addNote(bassBrassEv, freqToMidiNote(rootLow), st, ticksPerStep * 2.5, isSecondHalf ? 98 : 88);
+        addNote(harpEv, freqToMidiNote(chord.at(0) || 220), st, ticksPerStep * 1.4, 82);
+        addNote(strEv, freqToMidiNote(chord.at(0) || 220), st, ticksPerStep * 5.5, isSecondHalf ? 84 : 74);
+        addNote(strEv, freqToMidiNote(chord.at(1) || 261.63), st, ticksPerStep * 5.5, isSecondHalf ? 86 : 74);
+      } else if (beatInBar === 2) {
+        addNote(harpEv, freqToMidiNote(chord.at(1) || 261.63), st, ticksPerStep * 1.4, 82);
+        if (isSecondHalf) {
+          addNote(leadEv, freqToMidiNote(chord.at(1) || 261.63), st, ticksPerStep * 1.3, 84);
+        }
+      } else if (beatInBar === 4) {
+        addNote(harpEv, freqToMidiNote(chord.at(2) || 329.63), st, ticksPerStep * 1.4, 82);
+        if (isSecondHalf) {
+          addNote(leadEv, freqToMidiNote(chord.at(2) || 329.63), st, ticksPerStep * 1.3, 84);
+        }
+      }
+
+      const mFreq = cfg.melody.at(s) || 0;
+      if (mFreq > 0) {
+        let hold = 1;
+        while (s + hold < 120 && cfg.melody.at(s + hold) === 0 && hold < 4) {
+          hold++;
+        }
+        const durTicks = ticksPerStep * hold * 0.96;
+        addNote(leadEv, freqToMidiNote(mFreq), st, durTicks * 1.1, 108);
+        addNote(bellEv, freqToMidiNote(mFreq * 2), st, durTicks * 1.15, 86);
+        if (isSecondHalf) {
+          addNote(bassBrassEv, freqToMidiNote(mFreq * 0.5), st, durTicks, 90);
+        }
+      }
+    }
+
+    return {
+      folder: '04_story_menu',
+      mpqn,
+      num: 6,
+      denPow2: 3,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Piano.mid',    name: 'Lead Piano',    channel: 0, program: 0,  events: leadEv },
+        { file: '02_Crystal_Bell.mid',  name: 'Crystal Bell',  channel: 1, program: 14, events: bellEv },
+        { file: '03_Harpsichord.mid',   name: 'Harpsichord',   channel: 2, program: 6,  events: harpEv },
+        { file: '04_SNES_Arp.mid',      name: 'SNES Arp',      channel: 3, program: 46, events: arpEv },
+        { file: '05_Strings_Pad.mid',   name: 'Strings Pad',   channel: 4, program: 48, events: strEv },
+        { file: '06_Brass_Bass.mid',    name: 'Brass Bass',    channel: 5, program: 61, events: bassBrassEv }
+      )
+    };
+  }
+
+  function generateTranscendBossParts() {
+    const cfg = window.TRANSCEND_BOSS_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = cfg.totalSteps * ticksPerStep;
+
+    const leadEv = new Array();
+    const harmEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const strBrassEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < cfg.totalSteps; s++) {
+      const barIdx = Math.floor(s / cfg.stepsPerBar);
+      const stepInBar = s % cfg.stepsPerBar;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 73.42;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+
+      const isIntroShock  = (barIdx < 4);
+      const isIntroBuild  = (barIdx >= 4 && barIdx < 8);
+      const isIntroAny    = (barIdx < 8);
+      const isGrandTheme  = (barIdx >= 16 && barIdx < 24);
+      const isSuperClimax = (barIdx >= 24 && barIdx < 32);
+      const isBridge      = (barIdx >= 32);
+
+      if (isIntroAny) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq), st, padTicks, 110);
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 102);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 293.66), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 349.23), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 587.33), st, padTicks, 96);
+          addNote(strBrassEv, freqToMidiNote((chord.at(0) || 293.66) * 2), st, padTicks, 92);
+          addNote(strBrassEv, freqToMidiNote((chord.at(2) || 440.00) * 2), st, padTicks, 92);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 114);
+          addNote(drumEv, 41, st, 240, 114);
+          if (barIdx === 0 || barIdx === 1 || barIdx === 4 || barIdx === 7) {
+            addNote(drumEv, 49, st, 360, 114);
+          }
+        }
+        if (isIntroShock && (stepInBar === 0 || stepInBar === 4)) {
+          addNote(arpEv, freqToMidiNote((chord.at(3) || 587.33) * 2), st, 240, 96);
+        }
+        if (isIntroBuild) {
+          if (stepInBar % 2 === 0) {
+            addNote(drumEv, 41, st, 140, 104);
+            addNote(drumEv, 36, st, 90, 108);
+          }
+          if (stepInBar === 2 || stepInBar === 6 || (barIdx >= 6 && stepInBar >= 4)) {
+            addNote(drumEv, 38, st, 110, 106);
+          }
+          const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 293.66;
+          addNote(arpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 0.90, 90);
+        }
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 114);
+          addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 102);
+          addNote(strBrassEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 106);
+        }
+      } else {
+        if (stepInBar === 0 || stepInBar === 3 || stepInBar === 4 || (isSuperClimax && stepInBar === 6)) {
+          addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 118 : 94);
+        }
+        if (stepInBar === 2 || stepInBar === 6 || (isBridge && stepInBar === 7)) {
+          addNote(drumEv, 38, st, 110, 116);
+        }
+        if (stepInBar === 0 && (barIdx === 8 || barIdx === 12 || barIdx === 16 || barIdx === 24 || barIdx === 32)) {
+          addNote(drumEv, 49, st, 340, 114);
+          addNote(drumEv, 41, st, 200, 108);
+        } else {
+          if (stepInBar === 0 || stepInBar === 4) addNote(drumEv, 41, st, 160, 96);
+          addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 94 : 72);
+        }
+
+        const bassOct = (stepInBar === 7) ? 2.0 : 1.0;
+        addNote(bassEv, freqToMidiNote(rootFreq * bassOct), st, ticksPerStep * 0.92, (stepInBar === 0 || stepInBar === 4) ? 112 : 88);
+
+        const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+        addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 106 : 80);
+
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.6;
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, isBridge ? 108 : 96);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 293.66), st, padTicks, isSuperClimax ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(2) || 440.00), st, padTicks, isSuperClimax ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 587.33), st, padTicks, 88);
+          addNote(strBrassEv, freqToMidiNote((chord.at(0) || 293.66) * 2), st, padTicks, (isGrandTheme || isSuperClimax) ? 96 : 84);
+          addNote(strBrassEv, freqToMidiNote((chord.at(1) || 349.23) * 2), st, padTicks, (isGrandTheme || isSuperClimax) ? 96 : 84);
+        }
+        if (stepInBar === 4) {
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 349.23), st, ticksPerStep * 3.8, 92);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 587.33), st, ticksPerStep * 3.8, 92);
+        }
+
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 293.66;
+        const halfStep = Math.floor(ticksPerStep / 2);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, halfStep * 0.9, 92);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st + halfStep, halfStep * 0.9, 88);
+
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          const vLead = isSuperClimax ? 120 : 114;
+          addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, vLead);
+          addNote(leadEv, freqToMidiNote(mel.f * 0.5), st, durTicks, Math.round(vLead * 0.85));
+          addNote(strBrassEv, freqToMidiNote(mel.f), st, durTicks, 98);
+          if (mel.h && mel.h > 0) {
+            addNote(harmEv, freqToMidiNote(mel.f * mel.h), st, durTicks, Math.round(vLead * 0.82));
+          }
+        }
+      }
+    }
+
+    return {
+      folder: '05_transcend_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0, program: 30, events: leadEv },
+        { file: '02_Twin_Harmony.mid',    name: 'Twin Harmony',    channel: 1, program: 30, events: harmEv },
+        { file: '03_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 2, program: 29, events: rhyEv },
+        { file: '04_Contra_Bass.mid',     name: 'Contra Bass',     channel: 3, program: 33, events: bassEv },
+        { file: '05_FF_16th_Arp.mid',     name: 'FF 16th Arp',     channel: 4, program: 46, events: arpEv },
+        { file: '06_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 5, program: 52, events: choirEv },
+        { file: '07_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 6, program: 19, events: organEv },
+        { file: '08_Strings_Brass.mid',   name: 'Strings Brass',   channel: 7, program: 48, events: strBrassEv },
+        { file: '09_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateAbyssBossParts() {
+    const cfg = window.ABYSS_OVERLORD_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = cfg.totalSteps * ticksPerStep;
+
+    const leadEv = new Array();
+    const harmEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const harpEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < cfg.totalSteps; s++) {
+      const barIdx = Math.floor(s / cfg.stepsPerBar);
+      const stepInBar = s % cfg.stepsPerBar;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 65.41;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+
+      const isIntroCathedral = (barIdx < 4);
+      const isIntroToccata   = (barIdx >= 4 && barIdx < 8);
+      const isIntroChoir     = (barIdx >= 8 && barIdx < 12);
+      const isIntroAny       = (barIdx < 12);
+      const isBaroqueSolo    = (barIdx >= 28 && barIdx < 36);
+      const isFinalKeyUp     = (barIdx >= 44 && barIdx < 52);
+      const isTerror13       = (barIdx >= 52);
+
+      if (isIntroAny) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq), st, padTicks, 110);
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 104);
+          addNote(organEv, freqToMidiNote(rootFreq * 4), st, padTicks, 92);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 261.63), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 311.13), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 523.25), st, padTicks, 98);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 114);
+          addNote(drumEv, 41, st, 220, 112);
+          if (barIdx === 0 || barIdx === 4 || barIdx === 8) {
+            addNote(drumEv, 49, st, 340, 112);
+          }
+        }
+        if (isIntroToccata) {
+          const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 261.63;
+          addNote(harpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.1, 98);
+          if (stepInBar === 0 || stepInBar === 4) {
+            addNote(drumEv, 41, st, 150, 102);
+          }
+        }
+        if (isIntroChoir) {
+          if (stepInBar % 2 === 0) {
+            const chNote = chord.at(Math.floor(stepInBar / 2) % 4) || 261.63;
+            addNote(choirEv, freqToMidiNote(chNote * 2), st, ticksPerStep * 1.9, 104);
+            addNote(drumEv, 41, st, 130, 106);
+          }
+          if (barIdx >= 10) addNote(drumEv, 38, st, 110, 104);
+          if (barIdx === 11 && stepInBar >= 4) addNote(drumEv, 36, st, 90, 114);
+        }
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 114);
+          addNote(choirEv, freqToMidiNote(mel.f), st, durTicks, 104);
+          if (isIntroCathedral || isIntroChoir) {
+            addNote(arpEv, freqToMidiNote(mel.f * 2), st, durTicks, 90);
+          }
+        }
+      } else {
+        addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 118 : 92);
+        if (stepInBar === 2 || stepInBar === 6 || (isTerror13 && stepInBar === 7)) {
+          addNote(drumEv, 38, st, 110, 116);
+        }
+        if (stepInBar === 0 && (barIdx === 12 || barIdx === 20 || barIdx === 28 || barIdx === 36 || barIdx === 44 || barIdx === 52)) {
+          addNote(drumEv, 49, st, 340, 114);
+          addNote(drumEv, 41, st, 190, 106);
+        } else {
+          addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 92 : 70);
+        }
+
+        const bassOct = (stepInBar === 3 || stepInBar === 7) ? 2.0 : 1.0;
+        addNote(bassEv, freqToMidiNote(rootFreq * bassOct), st, ticksPerStep * 0.88, (stepInBar === 0 || stepInBar === 4) ? 110 : 88);
+
+        if (!isBaroqueSolo) {
+          const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+          addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 106 : 80);
+        }
+
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.6;
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, (isBaroqueSolo || isTerror13) ? 108 : 98);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 261.63), st, padTicks, isFinalKeyUp ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 311.13), st, padTicks, isFinalKeyUp ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 523.25), st, padTicks, 90);
+        }
+        if (stepInBar === 4) {
+          addNote(choirEv, freqToMidiNote(chord.at(2) || 392.00), st, ticksPerStep * 3.8, 92);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 523.25), st, ticksPerStep * 3.8, 92);
+        }
+
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 261.63;
+        const halfStep = Math.floor(ticksPerStep / 2);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, halfStep * 0.9, 94);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st + halfStep, halfStep * 0.9, 90);
+
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          if (isBaroqueSolo) {
+            addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 116);
+            addNote(harpEv, freqToMidiNote(mel.f), st, durTicks, 102);
+            addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 96);
+          } else {
+            const vLead = (isFinalKeyUp || isTerror13) ? 120 : 114;
+            addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, vLead);
+            addNote(leadEv, freqToMidiNote(mel.f * 0.5), st, durTicks, Math.round(vLead * 0.85));
+            addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 96);
+            if (mel.h && mel.h > 0) {
+              addNote(harmEv, freqToMidiNote(mel.f * mel.h), st, durTicks, Math.round(vLead * 0.82));
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      folder: '06_abyss_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0, program: 30, events: leadEv },
+        { file: '02_Twin_Harmony.mid',    name: 'Twin Harmony',    channel: 1, program: 30, events: harmEv },
+        { file: '03_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 2, program: 29, events: rhyEv },
+        { file: '04_Heavy_Bass.mid',      name: 'Heavy Bass',      channel: 3, program: 34, events: bassEv },
+        { file: '05_FF6_32nd_Arp.mid',    name: 'FF6 32nd Arp',    channel: 4, program: 46, events: arpEv },
+        { file: '06_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 5, program: 52, events: choirEv },
+        { file: '07_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 6, program: 19, events: organEv },
+        { file: '08_Harpsichord.mid',     name: 'Harpsichord',     channel: 7, program: 6,  events: harpEv },
+        { file: '09_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateEndingRollParts() {
+    const stepDur = 0.265;
+    const ticksPerStep = 240;
+    const mpqn = Math.round(stepDur * 2 * 1000000);
+    const totalTicks = 192 * ticksPerStep;
+
+    const endingChords = new Array(
+      new Array(220.00, 261.63, 329.63), new Array(174.61, 220.00, 261.63),
+      new Array(130.81, 196.00, 261.63), new Array(164.81, 207.65, 246.94),
+      new Array(220.00, 261.63, 329.63), new Array(146.83, 220.00, 293.66),
+      new Array(196.00, 246.94, 293.66), new Array(164.81, 207.65, 246.94),
+      new Array(174.61, 220.00, 261.63), new Array(196.00, 246.94, 293.66),
+      new Array(164.81, 196.00, 246.94), new Array(220.00, 261.63, 329.63),
+      new Array(146.83, 220.00, 293.66), new Array(196.00, 246.94, 293.66),
+      new Array(130.81, 196.00, 261.63), new Array(164.81, 207.65, 246.94),
+      new Array(220.00, 277.18, 329.63), new Array(164.81, 207.65, 246.94),
+      new Array(185.00, 220.00, 277.18), new Array(138.59, 164.81, 207.65),
+      new Array(146.83, 185.00, 220.00), new Array(220.00, 277.18, 329.63),
+      new Array(123.47, 146.83, 185.00), new Array(164.81, 207.65, 246.94),
+      new Array(220.00, 261.63, 329.63), new Array(174.61, 220.00, 261.63),
+      new Array(146.83, 220.00, 293.66), new Array(164.81, 207.65, 246.94),
+      new Array(174.61, 220.00, 261.63), new Array(196.00, 246.94, 293.66),
+      new Array(164.81, 207.65, 246.94), new Array(220.00, 261.63, 329.63)
+    );
+
+    const endingMelody = new Array(
+      1318.51, 0, 1046.50, 987.77, 880.00, 0,
+      1046.50, 0, 880.00,  783.99, 698.46, 0,
+      783.99,  0, 880.00,  987.77, 1046.50, 1318.51,
+      987.77,  0, 0,       0,      830.61, 987.77,
+      1760.00, 0, 1567.98, 1318.51,1174.66, 0,
+      1396.91, 0, 1318.51, 1174.66,1046.50, 0,
+      1174.66, 0, 987.77,  783.99, 987.77, 1174.66,
+      1318.51, 0, 0,       987.77, 0,      0,
+      1760.00, 1975.53, 2093.00, 1975.53, 1760.00, 1567.98,
+      1567.98, 1760.00, 1975.53, 2349.32, 2093.00, 1975.53,
+      1567.98, 0,       1479.98, 1318.51, 1975.53, 1760.00,
+      1760.00, 0,       1567.98, 1318.51, 1046.50, 0,
+      1396.91, 0,       1318.51, 1174.66, 1318.51, 1396.91,
+      1567.98, 0,       1760.00, 1975.53, 2093.00, 1975.53,
+      1567.98, 0,       1318.51, 1046.50, 1174.66, 1318.51,
+      1661.22, 0,       1318.51, 987.77,  0,       0,
+      1108.73, 0, 1318.51, 1661.22, 1760.00, 0,
+      1661.22, 0, 1479.98, 1318.51, 1108.73, 0,
+      1174.66, 0, 1318.51, 1479.98, 1661.22, 1318.51,
+      987.77,  0, 1108.73, 1318.51, 0,       0,
+      1479.98, 0, 1661.22, 1760.00, 1975.53, 0,
+      1760.00, 0, 1661.22, 1318.51, 1108.73, 0,
+      1174.66, 0, 1318.51, 1479.98, 1318.51, 1174.66,
+      1318.51, 0, 0,       1661.22, 0,       0,
+      1318.51, 0, 1046.50, 987.77,  880.00,  0,
+      1046.50, 0, 880.00,  783.99,  698.46,  0,
+      698.46,  0, 659.25,  587.33,  523.25,  587.33,
+      659.25,  0, 0,       493.88,  0,       0,
+      698.46,  0, 659.25,  587.33,  523.25,  0,
+      587.33,  0, 659.25,  783.99,  880.00,  0,
+      830.61,  0, 659.25,  493.88,  0,       0,
+      880.00,  0, 987.77,  1318.51, 0,       0
+    );
+
+    const mbLeadEv = new Array();
+    const mbArpEv = new Array();
+    const mbHarmEv = new Array();
+    const pianoEv = new Array();
+    const strEv = new Array();
+
+    const arpPatterns = new Array(0, 1, 2, 1, 2, 1);
+
+    for (let s = 0; s < 192; s++) {
+      const barIdx = Math.floor(s / 6);
+      const beatInBar = s % 6;
+      const st = s * ticksPerStep;
+      const chord = endingChords.at(barIdx) || endingChords.at(0);
+      const isAct1Solo   = (barIdx < 8);
+      const isAct2Flash  = (barIdx >= 8 && barIdx < 16);
+      const isAct3Climax = (barIdx >= 16 && barIdx < 24);
+      const isAct4Outro  = (barIdx >= 24);
+
+      const arpNote = chord.at(arpPatterns.at(beatInBar) || 0) || 220.00;
+      const arpMult = (beatInBar >= 3) ? 2.0 : 1.0;
+      addNote(mbArpEv, freqToMidiNote(arpNote * arpMult), st, ticksPerStep * 1.4, isAct3Climax ? 84 : 78);
+
+      if (beatInBar === 0) {
+        addNote(mbHarmEv, freqToMidiNote(chord.at(0) || 220.00), st, ticksPerStep * 4.5, 86);
+        if (isAct2Flash || isAct3Climax) {
+          addNote(pianoEv, freqToMidiNote((chord.at(0) || 220.00) * 0.5), st, ticksPerStep * 4.8, isAct3Climax ? 90 : 76);
+        }
+        if (isAct3Climax) {
+          addNote(strEv, freqToMidiNote(chord.at(0) || 220.00), st, ticksPerStep * 5.8, 82);
+          addNote(strEv, freqToMidiNote(chord.at(1) || 277.18), st, ticksPerStep * 5.8, 82);
+        }
+      }
+      if ((isAct2Flash || isAct3Climax) && (beatInBar === 2 || beatInBar === 4)) {
+        const subChordNote = chord.at(beatInBar === 2 ? 1 : 2) || 261.63;
+        addNote(pianoEv, freqToMidiNote(subChordNote), st, ticksPerStep * 1.6, 72);
+      }
+
+      const mFreq = endingMelody.at(s) || 0;
+      if (mFreq > 0) {
+        let hold = 1;
+        while (s + hold < 192 && endingMelody.at(s + hold) === 0 && hold < 4) {
+          hold++;
+        }
+        const durTicks = ticksPerStep * hold * 0.96;
+        addNote(mbLeadEv, freqToMidiNote(mFreq), st, durTicks * 1.15, (isAct1Solo || isAct4Outro) ? 108 : 104);
+        if (isAct3Climax) {
+          addNote(mbHarmEv, freqToMidiNote(mFreq * 0.5), st, durTicks * 1.10, 92);
+          addNote(pianoEv, freqToMidiNote(mFreq * 0.5), st, durTicks * 1.10, 84);
+        }
+      }
+    }
+
+    return {
+      folder: '07_ending_roll',
+      mpqn,
+      num: 6,
+      denPow2: 3,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_MusicBox_Lead.mid',    name: 'MusicBox Lead',    channel: 0, program: 10, events: mbLeadEv },
+        { file: '02_MusicBox_Arp.mid',     name: 'MusicBox Arp',     channel: 1, program: 10, events: mbArpEv },
+        { file: '03_MusicBox_Harmony.mid', name: 'MusicBox Harmony', channel: 2, program: 10, events: mbHarmEv },
+        { file: '04_Grand_Piano.mid',      name: 'Grand Piano',      channel: 3, program: 0,  events: pianoEv },
+        { file: '05_Strings_Pad.mid',      name: 'Strings Pad',      channel: 4, program: 48, events: strEv }
+      )
+    };
+  }
+
+  function generateApocalypseBossParts() {
+    const cfg = window.APOCALYPSE_BOSS_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = cfg.totalSteps * ticksPerStep;
+
+    const leadEv = new Array();
+    const harmEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const pianoEv = new Array();
+    const strEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < cfg.totalSteps; s++) {
+      const barIdx = Math.floor(s / cfg.stepsPerBar);
+      const stepInBar = s % cfg.stepsPerBar;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 69.30;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+
+      const isIntroQuiet   = (barIdx < 12);
+      const isIntroBuild   = (barIdx >= 12 && barIdx < 16);
+      const isIntroAny     = (barIdx < 16);
+      const isBaroqueClash = (barIdx >= 32 && barIdx < 48);
+      const isSilentBreak  = (barIdx >= 48 && barIdx < 56);
+      const isKeyUpClimax  = (barIdx >= 56 && barIdx < 72);
+      const isReturnBridge = (barIdx >= 72);
+
+      if (isIntroAny) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq), st, padTicks, 108);
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 100);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 277.18), st, padTicks, 102);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 329.63), st, padTicks, 102);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 554.37), st, padTicks, 94);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 110);
+          if (barIdx % 2 === 0 || isIntroBuild) addNote(drumEv, 41, st, 200, isIntroBuild ? 108 : 92);
+        }
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 277.18;
+        addNote(pianoEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.5, 92);
+        if (barIdx >= 4) addNote(arpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.1, 84);
+        if (isIntroBuild) {
+          if (stepInBar % 2 === 0) addNote(drumEv, 41, st, 140, 102);
+          if (barIdx >= 14) addNote(drumEv, 38, st, 110, 96 + stepInBar * 3);
+        }
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 108);
+          addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 100);
+          addNote(pianoEv, freqToMidiNote(mel.f), st, durTicks, 102);
+          if (!isIntroQuiet) addNote(strEv, freqToMidiNote(mel.f), st, durTicks, 98);
+        }
+      } else if (isSilentBreak) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 100);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 277.18), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 329.63), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 554.37), st, padTicks, 96);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 104);
+        }
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 277.18;
+        addNote(pianoEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.6, 94);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.2, 82);
+        if (barIdx >= 52 && (stepInBar === 0 || stepInBar === 4)) addNote(drumEv, 41, st, 160, 100);
+        if (barIdx === 55 && stepInBar >= 4) addNote(drumEv, 38, st, 110, 98 + (stepInBar - 4) * 5);
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 104);
+          addNote(pianoEv, freqToMidiNote(mel.f), st, durTicks, 106);
+          addNote(strEv, freqToMidiNote(mel.f), st, durTicks, 98);
+        }
+      } else {
+        addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 118 : 92);
+        if (stepInBar === 2 || stepInBar === 6 || (isReturnBridge && stepInBar === 7)) addNote(drumEv, 38, st, 110, 116);
+        if (stepInBar === 0 && (barIdx === 16 || barIdx === 24 || barIdx === 32 || barIdx === 40 || barIdx === 56 || barIdx === 64 || barIdx === 72)) {
+          addNote(drumEv, 49, st, 340, 114);
+          addNote(drumEv, 41, st, 190, 106);
+        } else {
+          addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 92 : 70);
+        }
+        const bassOct = (stepInBar === 3 || stepInBar === 7) ? 2.0 : 1.0;
+        addNote(bassEv, freqToMidiNote(rootFreq * bassOct), st, ticksPerStep * 0.88, (stepInBar === 0 || stepInBar === 4) ? 110 : 88);
+        const isHarpsichordLeadBar = isBaroqueClash && ((barIdx >= 32 && barIdx < 34) || (barIdx >= 36 && barIdx < 38) || (barIdx >= 40 && barIdx < 42) || (barIdx >= 44 && barIdx < 46));
+        if (!isHarpsichordLeadBar) {
+          const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+          addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 106 : 80);
+        }
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.6;
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, isKeyUpClimax ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 277.18), st, padTicks, isKeyUpClimax ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 329.63), st, padTicks, isKeyUpClimax ? 104 : 94);
+          addNote(strEv, freqToMidiNote((chord.at(0) || 277.18) * 2), st, padTicks, 88);
+          addNote(strEv, freqToMidiNote((chord.at(2) || 415.30) * 2), st, padTicks, 88);
+        }
+        if (stepInBar === 4) {
+          addNote(choirEv, freqToMidiNote(chord.at(2) || 415.30), st, ticksPerStep * 3.8, 92);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 554.37), st, ticksPerStep * 3.8, 92);
+        }
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 277.18;
+        if (stepInBar % 2 === 0) addNote(pianoEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.4, 88);
+        const halfStep = Math.floor(ticksPerStep / 2);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, halfStep * 0.9, 92);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st + halfStep, halfStep * 0.9, 88);
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          if (isHarpsichordLeadBar) {
+            addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 114);
+            addNote(pianoEv, freqToMidiNote(mel.f), st, durTicks, 102);
+          } else {
+            const vLead = (isKeyUpClimax || isReturnBridge) ? 120 : 114;
+            addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, vLead);
+            addNote(leadEv, freqToMidiNote(mel.f * 0.5), st, durTicks, Math.round(vLead * 0.85));
+            addNote(strEv, freqToMidiNote(mel.f), st, durTicks, isKeyUpClimax ? 102 : 90);
+            if (mel.h && mel.h > 0) addNote(harmEv, freqToMidiNote(mel.f * mel.h), st, durTicks, Math.round(vLead * 0.82));
+          }
+        }
+      }
+    }
+
+    return {
+      folder: '08_apocalypse_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0, program: 30, events: leadEv },
+        { file: '02_Twin_Harmony.mid',    name: 'Twin Harmony',    channel: 1, program: 30, events: harmEv },
+        { file: '03_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 2, program: 29, events: rhyEv },
+        { file: '04_Heavy_Bass.mid',      name: 'Heavy Bass',      channel: 3, program: 34, events: bassEv },
+        { file: '05_SNES_16th_Arp.mid',   name: 'SNES 16th Arp',   channel: 4, program: 46, events: arpEv },
+        { file: '06_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 5, program: 52, events: choirEv },
+        { file: '07_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 6, program: 19, events: organEv },
+        { file: '08_M1_Grand_Piano.mid',  name: 'M1 Grand Piano',  channel: 7, program: 0,  events: pianoEv },
+        { file: '09_Strings_Ensemble.mid',name: 'Strings Ensemble',channel: 8, program: 48, events: strEv },
+        { file: '10_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateImperialBossParts() {
+    const cfg = window.IMPERIAL_BOSS_DATA;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(cfg.stepDur * 4 * 1000000);
+    const totalTicks = cfg.totalSteps * ticksPerStep;
+
+    const leadEv = new Array();
+    const harmEv = new Array();
+    const rhyEv = new Array();
+    const bassEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const brassEv = new Array();
+    const pianoStrEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < cfg.totalSteps; s++) {
+      const barIdx = Math.floor(s / cfg.stepsPerBar);
+      const stepInBar = s % cfg.stepsPerBar;
+      const st = s * ticksPerStep;
+      const rootFreq = cfg.barRoots.at(barIdx) || 61.74;
+      const chord = cfg.chords.at(barIdx) || cfg.chords.at(0);
+
+      const isIntroRitual  = (barIdx < 8);
+      const isIntroBuild   = (barIdx >= 8 && barIdx < 12);
+      const isIntroAny     = (barIdx < 12);
+      const isBrassClash   = (barIdx >= 28 && barIdx < 40);
+      const isMiddleHold   = (barIdx >= 40 && barIdx < 48);
+      const isKeyUpFinale  = (barIdx >= 48 && barIdx < 60);
+      const isOutroBridge  = (barIdx >= 60);
+
+      if (isIntroAny) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq), st, padTicks, 112);
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 246.94), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 293.66), st, padTicks, 104);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 493.88), st, padTicks, 96);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 114);
+          addNote(drumEv, 41, st, 220, isIntroBuild ? 114 : 104);
+          if (barIdx % 2 === 0) addNote(drumEv, 49, st, 340, 112);
+        }
+        if (isIntroRitual && stepInBar === 4) {
+          addNote(drumEv, 41, st, 180, 98);
+          addNote(brassEv, freqToMidiNote(chord.at(0) || 246.94), st, ticksPerStep * 3.8, 100);
+          addNote(brassEv, freqToMidiNote(chord.at(2) || 369.99), st, ticksPerStep * 3.8, 100);
+        }
+        if (isIntroBuild) {
+          if (stepInBar % 2 === 0) addNote(drumEv, 41, st, 140, 106);
+          if (barIdx >= 10) addNote(drumEv, 38, st, 110, 98 + stepInBar * 3);
+          if (barIdx === 11 && stepInBar >= 4) addNote(drumEv, 36, st, 90, 114);
+        }
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 112);
+          addNote(brassEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 106);
+          addNote(pianoStrEv, freqToMidiNote(mel.f), st, durTicks, 98);
+        }
+      } else if (isMiddleHold) {
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.8;
+          addNote(organEv, freqToMidiNote(rootFreq), st, padTicks, 108);
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, 100);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 246.94), st, padTicks, 106);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 293.66), st, padTicks, 106);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 493.88), st, padTicks, 98);
+          addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, padTicks, 108);
+        }
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 246.94;
+        addNote(pianoStrEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.6, 92);
+        if (barIdx >= 44 && (stepInBar === 0 || stepInBar === 4)) addNote(drumEv, 41, st, 160, 104);
+        if (barIdx === 47 && stepInBar >= 4) addNote(drumEv, 38, st, 110, 100 + (stepInBar - 4) * 5);
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          addNote(choirEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 106);
+          addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 108);
+        }
+      } else {
+        addNote(drumEv, 36, st, 90, (stepInBar === 0 || stepInBar === 4) ? 118 : 92);
+        if (stepInBar === 2 || stepInBar === 6 || (isOutroBridge && stepInBar === 7)) addNote(drumEv, 38, st, 110, 116);
+        if (stepInBar === 0 && (barIdx === 12 || barIdx === 20 || barIdx === 28 || barIdx === 36 || barIdx === 48 || barIdx === 56 || barIdx === 60)) {
+          addNote(drumEv, 49, st, 340, 114);
+          addNote(drumEv, 41, st, 190, 108);
+        } else {
+          addNote(drumEv, 51, st, 110, stepInBar % 2 === 0 ? 92 : 70);
+        }
+        const bassOct = (stepInBar === 3 || stepInBar === 7) ? 2.0 : 1.0;
+        addNote(bassEv, freqToMidiNote(rootFreq * bassOct), st, ticksPerStep * 0.88, (stepInBar === 0 || stepInBar === 4) ? 110 : 88);
+
+        const isOrganBrassBar = isBrassClash && ((barIdx >= 28 && barIdx < 30) || (barIdx >= 32 && barIdx < 34) || (barIdx >= 36 && barIdx < 38));
+        if (!isOrganBrassBar) {
+          const isAccent = (stepInBar === 0 || stepInBar === 3 || stepInBar === 6);
+          addPowerChord(rhyEv, rootFreq, st, isAccent ? ticksPerStep * 1.1 : ticksPerStep * 0.72, isAccent ? 106 : 80);
+        }
+        if (stepInBar === 0) {
+          const padTicks = ticksPerStep * 7.6;
+          addNote(organEv, freqToMidiNote(rootFreq * 2), st, padTicks, (isKeyUpFinale || isOutroBridge) ? 106 : 96);
+          addNote(choirEv, freqToMidiNote(chord.at(0) || 246.94), st, padTicks, isKeyUpFinale ? 104 : 94);
+          addNote(choirEv, freqToMidiNote(chord.at(1) || 293.66), st, padTicks, isKeyUpFinale ? 104 : 94);
+          addNote(brassEv, freqToMidiNote(chord.at(0) || 246.94), st, ticksPerStep * 3.8, 94);
+          addNote(brassEv, freqToMidiNote(chord.at(2) || 369.99), st, ticksPerStep * 3.8, 94);
+        }
+        if (stepInBar === 4) {
+          addNote(choirEv, freqToMidiNote(chord.at(2) || 369.99), st, ticksPerStep * 3.8, 92);
+          addNote(choirEv, freqToMidiNote(chord.at(3) || 493.88), st, ticksPerStep * 3.8, 92);
+        }
+        const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 246.94;
+        const halfStep = Math.floor(ticksPerStep / 2);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, halfStep * 0.9, 92);
+        addNote(arpEv, freqToMidiNote(cNote * 2), st + halfStep, halfStep * 0.9, 88);
+
+        const mel = cfg.melodyMap[s];
+        if (mel) {
+          const durTicks = Math.round((mel.d / cfg.stepDur) * ticksPerStep);
+          if (isOrganBrassBar) {
+            addNote(organEv, freqToMidiNote(mel.f), st, durTicks, 114);
+            addNote(brassEv, freqToMidiNote(mel.f * 0.5), st, durTicks, 106);
+          } else {
+            const vLead = (isKeyUpFinale || isOutroBridge) ? 120 : 114;
+            addNote(leadEv, freqToMidiNote(mel.f), st, durTicks, vLead);
+            addNote(leadEv, freqToMidiNote(mel.f * 0.5), st, durTicks, Math.round(vLead * 0.85));
+            addNote(pianoStrEv, freqToMidiNote(mel.f), st, durTicks, isKeyUpFinale ? 102 : 90);
+            if (mel.h && mel.h > 0) addNote(harmEv, freqToMidiNote(mel.f * mel.h), st, durTicks, Math.round(vLead * 0.82));
+          }
+        }
+      }
+    }
+
+    return {
+      folder: '09_imperial_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0, program: 30, events: leadEv },
+        { file: '02_Twin_Harmony.mid',    name: 'Twin Harmony',    channel: 1, program: 30, events: harmEv },
+        { file: '03_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 2, program: 29, events: rhyEv },
+        { file: '04_Heavy_Bass.mid',      name: 'Heavy Bass',      channel: 3, program: 34, events: bassEv },
+        { file: '05_SNES_16th_Arp.mid',   name: 'SNES 16th Arp',   channel: 4, program: 46, events: arpEv },
+        { file: '06_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 5, program: 52, events: choirEv },
+        { file: '07_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 6, program: 19, events: organEv },
+        { file: '08_Imperial_Brass.mid',  name: 'Imperial Brass',  channel: 7, program: 61, events: brassEv },
+        { file: '09_M1_Piano_Strings.mid',name: 'M1 Piano Strings',channel: 8, program: 48, events: pianoStrEv },
+        { file: '10_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+  function generateGuildWarParts() {
+    const stepDur = 0.119;
+    const ticksPerStep = 120;
+    const mpqn = Math.round(stepDur * 4 * 1000000);
+    const totalTicks = 128 * ticksPerStep;
+
+    const barRoots = new Array(
+      146.83, 116.54, 130.81, 110.00, 146.83, 98.00,  130.81, 146.83,
+      116.54, 130.81, 174.61, 146.83, 98.00,  146.83, 116.54, 110.00
+    );
+    const guildChords = new Array(
+      new Array(293.66, 349.23, 440.00, 587.33), new Array(233.08, 293.66, 349.23, 466.16),
+      new Array(261.63, 329.63, 392.00, 523.25), new Array(220.00, 277.18, 329.63, 440.00),
+      new Array(293.66, 349.23, 440.00, 587.33), new Array(196.00, 233.08, 293.66, 392.00),
+      new Array(261.63, 329.63, 392.00, 523.25), new Array(293.66, 349.23, 440.00, 587.33),
+      new Array(233.08, 293.66, 349.23, 466.16), new Array(261.63, 329.63, 392.00, 523.25),
+      new Array(349.23, 440.00, 523.25, 698.46), new Array(293.66, 349.23, 440.00, 587.33),
+      new Array(196.00, 233.08, 293.66, 392.00), new Array(293.66, 349.23, 440.00, 587.33),
+      new Array(233.08, 293.66, 349.23, 466.16), new Array(220.00, 277.18, 329.63, 440.00)
+    );
+    const guildMelodyMap = {
+      0:  { f: 587.33, d: 0.34, side: 'L' }, 3:  { f: 659.25, d: 0.11, side: 'L' }, 4:  { f: 698.46, d: 0.44, side: 'L' },
+      8:  { f: 698.46, d: 0.34, side: 'R' }, 11: { f: 783.99, d: 0.11, side: 'R' }, 12: { f: 880.00, d: 0.44, side: 'R' },
+      16: { f: 783.99, d: 0.22, side: 'L' }, 18: { f: 698.46, d: 0.22, side: 'R' }, 20: { f: 659.25, d: 0.22, side: 'L' },
+      22: { f: 587.33, d: 0.22, side: 'R' }, 24: { f: 659.25, d: 0.44, side: 'C' }, 28: { f: 554.37, d: 0.44, side: 'C' },
+      32: { f: 587.33, d: 0.34, side: 'C' }, 35: { f: 698.46, d: 0.11, side: 'C' }, 36: { f: 880.00, d: 0.44, side: 'C' },
+      40: { f: 932.33, d: 0.34, side: 'R' }, 43: { f: 880.00, d: 0.11, side: 'R' }, 44: { f: 783.99, d: 0.44, side: 'R' },
+      48: { f: 698.46, d: 0.22, side: 'L' }, 50: { f: 659.25, d: 0.22, side: 'L' }, 52: { f: 587.33, d: 0.22, side: 'L' },
+      54: { f: 523.25, d: 0.22, side: 'L' }, 56: { f: 587.33, d: 0.72, side: 'C' }, 64: { f: 932.33, d: 0.34, side: 'C' },
+      67: { f: 880.00, d: 0.11, side: 'C' }, 68: { f: 783.99, d: 0.44, side: 'C' }, 72: { f: 1046.50,d: 0.34, side: 'C' },
+      75: { f: 932.33, d: 0.11, side: 'C' }, 76: { f: 880.00, d: 0.44, side: 'C' }, 80: { f: 880.00, d: 0.22, side: 'L' },
+      82: { f: 932.33, d: 0.22, side: 'R' }, 84: { f: 1046.50,d: 0.44, side: 'C' }, 88: { f: 880.00, d: 0.44, side: 'C' },
+      92: { f: 698.46, d: 0.44, side: 'C' }, 96: { f: 783.99, d: 0.34, side: 'R' }, 99: { f: 880.00, d: 0.11, side: 'R' },
+      100:{ f: 932.33, d: 0.44, side: 'R' }, 104:{ f: 880.00, d: 0.34, side: 'L' }, 107:{ f: 783.99, d: 0.11, side: 'L' },
+      108:{ f: 698.46, d: 0.44, side: 'L' }, 112:{ f: 698.46, d: 0.34, side: 'C' }, 116:{ f: 587.33, d: 0.34, side: 'C' },
+      120:{ f: 659.25, d: 0.44, side: 'C' }, 124:{ f: 554.37, d: 0.44, side: 'C' }
+    };
+
+    const brassEv = new Array();
+    const strEv = new Array();
+    const harpEv = new Array();
+    const arpEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    const arpSeq = new Array(0, 1, 2, 3, 2, 1, 2, 3);
+
+    for (let s = 0; s < 128; s++) {
+      const barIdx = Math.floor(s / 8);
+      const stepInBar = s % 8;
+      const st = s * ticksPerStep;
+      const rootFreq = barRoots.at(barIdx) || 146.83;
+      const chord = guildChords.at(barIdx) || guildChords.at(0);
+      const isSecondHalf = (barIdx >= 8);
+
+      if (stepInBar === 0 || stepInBar === 4) {
+        addNote(drumEv, 41, st, 220, isSecondHalf ? 104 : 92);
+        addNote(bassEv, freqToMidiNote(rootFreq * 0.5), st, ticksPerStep * 1.8, 102);
+      }
+      if (stepInBar === 2 || stepInBar === 6 || (stepInBar === 7 && barIdx % 2 === 1)) {
+        addNote(drumEv, 38, st, 110, stepInBar === 7 ? 84 : (isSecondHalf ? 108 : 96));
+      }
+      if (stepInBar % 2 === 1) {
+        addNote(drumEv, 70, st, 90, 74);
+      }
+
+      const cNote = chord.at(arpSeq.at(stepInBar) || 0) || 293.66;
+      addNote(harpEv, freqToMidiNote(cNote), st, ticksPerStep * 1.25, isSecondHalf ? 90 : 80);
+      if (isSecondHalf && stepInBar % 2 === 0) {
+        addNote(arpEv, freqToMidiNote(cNote * 2), st, ticksPerStep * 1.1, 78);
+      }
+
+      const mel = guildMelodyMap[s];
+      if (mel) {
+        const durTicks = Math.round((mel.d / stepDur) * ticksPerStep);
+        if (mel.side === 'L') {
+          addNote(brassEv, freqToMidiNote(mel.f), st, durTicks, 108);
+        } else if (mel.side === 'R') {
+          addNote(strEv, freqToMidiNote(mel.f), st, durTicks, 106);
+        } else {
+          addNote(brassEv, freqToMidiNote(mel.f), st, durTicks, isSecondHalf ? 112 : 104);
+          addNote(strEv, freqToMidiNote(mel.f), st, durTicks, isSecondHalf ? 102 : 92);
+        }
+      }
+    }
+
+    return {
+      folder: '10_guild_war',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: totalTicks,
+      parts: new Array(
+        { file: '01_Brass_Lead.mid',   name: 'Brass Lead',   channel: 0, program: 61, events: brassEv },
+        { file: '02_Strings_Lead.mid', name: 'Strings Lead', channel: 1, program: 48, events: strEv },
+        { file: '03_Harpsichord.mid',  name: 'Harpsichord',  channel: 2, program: 6,  events: harpEv },
+        { file: '04_SNES_Arp.mid',     name: 'SNES Arp',     channel: 3, program: 46, events: arpEv },
+        { file: '05_Sub_Bass.mid',     name: 'Sub Bass',     channel: 4, program: 33, events: bassEv },
+        { file: '06_Drums.mid',        name: 'Drums',        channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function secToTicks(sec, mpqn) {
+    return Math.max(0, Math.round((Number(sec) || 0) * 1000000 * TPQ / mpqn));
+  }
+
+  function generateVictoryNormalParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 38, secToTicks(0.00, mpqn), 90, 102);
+    addNote(drumEv, 38, secToTicks(0.11, mpqn), 90, 102);
+    addNote(drumEv, 38, secToTicks(0.22, mpqn), 90, 108);
+    addNote(drumEv, 49, secToTicks(0.34, mpqn), 360, 108);
+    addNote(drumEv, 41, secToTicks(0.34, mpqn), 240, 108);
+
+    const fanfareNotes = new Array(
+      { f: 523.25, t: 0.00, d: 0.10, v: 98 },
+      { f: 523.25, t: 0.11, d: 0.10, v: 98 },
+      { f: 523.25, t: 0.22, d: 0.10, v: 104 },
+      { f: 659.25, t: 0.34, d: 0.32, v: 112 },
+      { f: 587.33, t: 0.68, d: 0.16, v: 104 },
+      { f: 659.25, t: 0.86, d: 0.16, v: 110 },
+      { f: 783.99, t: 1.04, d: 1.05, v: 120 },
+      { f: 659.25, t: 1.04, d: 1.05, v: 104 },
+      { f: 523.25, t: 1.04, d: 1.05, v: 104 },
+      { f: 1174.66,t: 1.04, d: 1.05, v: 92 }
+    );
+    for (let i = 0; i < fanfareNotes.length; i++) {
+      const n = fanfareNotes.at(i);
+      addNote(brassEv, freqToMidiNote(n.f), secToTicks(n.t, mpqn), secToTicks(n.d, mpqn), n.v);
+    }
+
+    addNote(bassEv, freqToMidiNote(130.81), secToTicks(0.34, mpqn), secToTicks(0.34, mpqn), 104);
+    addNote(bassEv, freqToMidiNote(110.00), secToTicks(0.68, mpqn), secToTicks(0.34, mpqn), 104);
+    addNote(bassEv, freqToMidiNote(65.41),  secToTicks(1.04, mpqn), secToTicks(1.08, mpqn), 116);
+    addNote(drumEv, 41, secToTicks(1.04, mpqn), 320, 114);
+    addNote(drumEv, 49, secToTicks(1.04, mpqn), 420, 114);
+
+    const bells = new Array(1046.50, 1318.51, 1567.98, 2093.00);
+    for (let i = 0; i < bells.length; i++) {
+      addNote(bellEv, freqToMidiNote(bells.at(i)), secToTicks(1.08 + i * 0.07, mpqn), secToTicks(0.78, mpqn), 92);
+    }
+
+    return {
+      folder: '11_victory_normal',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(2.25, mpqn),
+      parts: new Array(
+        { file: '01_Fanfare_Brass.mid', name: 'Fanfare Brass', channel: 0, program: 61, events: brassEv },
+        { file: '02_Crystal_Bell.mid',  name: 'Crystal Bell',  channel: 1, program: 14, events: bellEv },
+        { file: '03_Sub_Bass.mid',      name: 'Sub Bass',      channel: 2, program: 33, events: bassEv },
+        { file: '04_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateVictoryBossParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const strEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    for (let r = 0; r < 8; r++) {
+      addNote(drumEv, 38, secToTicks(r * 0.05, mpqn), 45, 76 + r * 4);
+    }
+    addNote(drumEv, 41, secToTicks(0.10, mpqn), 180, 102);
+    addNote(drumEv, 41, secToTicks(0.26, mpqn), 180, 108);
+
+    const part1 = new Array(
+      { f: 440.00, t: 0.10, d: 0.10, v: 100 },
+      { f: 440.00, t: 0.21, d: 0.10, v: 104 },
+      { f: 440.00, t: 0.32, d: 0.10, v: 108 },
+      { f: 587.33, t: 0.44, d: 0.42, v: 118 },
+      { f: 739.99, t: 0.44, d: 0.42, v: 104 },
+      { f: 554.37, t: 0.88, d: 0.15, v: 106 },
+      { f: 587.33, t: 1.05, d: 0.15, v: 110 },
+      { f: 659.25, t: 1.22, d: 0.30, v: 114 }
+    );
+    for (let i = 0; i < part1.length; i++) {
+      const n = part1.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, n.v);
+      addNote(strEv, freqToMidiNote(n.f * 2), st, dur + 40, Math.round(n.v * 0.85));
+    }
+    addNote(drumEv, 49, secToTicks(0.44, mpqn), 400, 114);
+    addNote(drumEv, 41, secToTicks(0.44, mpqn), 300, 116);
+    addNote(bassEv, freqToMidiNote(73.42), secToTicks(0.44, mpqn), secToTicks(0.58, mpqn), 114);
+    addNote(bassEv, freqToMidiNote(65.41), secToTicks(1.05, mpqn), secToTicks(0.48, mpqn), 110);
+
+    const bridgeNotes = new Array(
+      { f: 523.25, t: 1.54, d: 0.22, v: 112 },
+      { f: 659.25, t: 1.54, d: 0.22, v: 104 },
+      { f: 587.33, t: 1.78, d: 0.22, v: 114 },
+      { f: 739.99, t: 1.78, d: 0.22, v: 106 },
+      { f: 830.61, t: 2.02, d: 0.09, v: 116 },
+      { f: 987.77, t: 2.11, d: 0.09, v: 118 }
+    );
+    for (let i = 0; i < bridgeNotes.length; i++) {
+      const n = bridgeNotes.at(i);
+      addNote(brassEv, freqToMidiNote(n.f), secToTicks(n.t, mpqn), secToTicks(n.d, mpqn), n.v);
+    }
+    addNote(drumEv, 38, secToTicks(2.02, mpqn), 90, 110);
+    addNote(drumEv, 38, secToTicks(2.11, mpqn), 90, 114);
+
+    const endTickSt = secToTicks(2.20, mpqn);
+    const endTickDur = secToTicks(0.95, mpqn);
+    addNote(drumEv, 36, endTickSt, 120, 120);
+    addNote(drumEv, 38, endTickSt, 120, 118);
+    addNote(drumEv, 49, endTickSt, 480, 118);
+    addNote(drumEv, 41, endTickSt, 360, 118);
+    addNote(bassEv, freqToMidiNote(41.20), endTickSt, endTickDur, 120);
+
+    const endChords = new Array(
+      { f: 1318.51, v: 118 },
+      { f: 1479.98, v: 96 },
+      { f: 987.77,  v: 110 },
+      { f: 830.61,  v: 106 },
+      { f: 659.25,  v: 110 }
+    );
+    for (let i = 0; i < endChords.length; i++) {
+      const c = endChords.at(i);
+      addNote(brassEv, freqToMidiNote(c.f), endTickSt, endTickDur, c.v);
+      addNote(strEv, freqToMidiNote(c.f), endTickSt, endTickDur, Math.round(c.v * 0.85));
+    }
+
+    const bossBells = new Array(1318.51, 1661.22, 1975.53, 2637.02, 3322.44);
+    for (let i = 0; i < bossBells.length; i++) {
+      addNote(bellEv, freqToMidiNote(bossBells.at(i)), secToTicks(2.23 + i * 0.065, mpqn), secToTicks(0.80, mpqn), 96);
+    }
+
+    return {
+      folder: '12_victory_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(3.25, mpqn),
+      parts: new Array(
+        { file: '01_Fanfare_Brass.mid', name: 'Fanfare Brass', channel: 0, program: 61, events: brassEv },
+        { file: '02_Strings.mid',       name: 'Strings',       channel: 1, program: 48, events: strEv },
+        { file: '03_Crystal_Bell.mid',  name: 'Crystal Bell',  channel: 2, program: 14, events: bellEv },
+        { file: '04_Sub_Bass.mid',      name: 'Sub Bass',      channel: 3, program: 33, events: bassEv },
+        { file: '05_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateVictorySuperBossParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const organEv = new Array();
+    const choirEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    for (let r = 0; r < 9; r++) {
+      addNote(drumEv, 38, secToTicks(r * 0.048, mpqn), 44, 78 + r * 4);
+    }
+    addNote(drumEv, 49, secToTicks(0.46, mpqn), 420, 118);
+    addNote(drumEv, 41, secToTicks(0.46, mpqn), 320, 118);
+    addNote(bassEv, freqToMidiNote(43.65), secToTicks(0.46, mpqn), secToTicks(0.88, mpqn), 118);
+
+    const act1Notes = new Array(
+      { f: 523.25, t: 0.12, d: 0.10, v: 102 },
+      { f: 523.25, t: 0.23, d: 0.10, v: 106 },
+      { f: 523.25, t: 0.34, d: 0.10, v: 110 },
+      { f: 698.46, t: 0.46, d: 0.44, v: 118 },
+      { f: 880.00, t: 0.46, d: 0.44, v: 108 },
+      { f: 659.25, t: 0.92, d: 0.14, v: 106 },
+      { f: 698.46, t: 1.07, d: 0.14, v: 110 },
+      { f: 783.99, t: 1.22, d: 0.26, v: 114 }
+    );
+    for (let i = 0; i < act1Notes.length; i++) {
+      const n = act1Notes.at(i);
+      addNote(brassEv, freqToMidiNote(n.f), secToTicks(n.t, mpqn), secToTicks(n.d, mpqn), n.v);
+    }
+    addNote(choirEv, freqToMidiNote(349.23), secToTicks(0.46, mpqn), secToTicks(0.92, mpqn), 96);
+    addNote(choirEv, freqToMidiNote(523.25), secToTicks(0.46, mpqn), secToTicks(0.92, mpqn), 96);
+
+    addNote(drumEv, 49, secToTicks(1.50, mpqn), 420, 116);
+    addNote(drumEv, 41, secToTicks(1.50, mpqn), 300, 116);
+    addNote(bassEv, freqToMidiNote(49.00), secToTicks(1.50, mpqn), secToTicks(0.72, mpqn), 118);
+
+    const act2Notes = new Array(
+      { f: 783.99,  t: 1.50, d: 0.38, v: 118 },
+      { f: 987.77,  t: 1.50, d: 0.38, v: 108 },
+      { f: 880.00,  t: 1.90, d: 0.15, v: 110 },
+      { f: 987.77,  t: 2.06, d: 0.15, v: 114 },
+      { f: 1174.66, t: 2.22, d: 0.36, v: 120 }
+    );
+    for (let i = 0; i < act2Notes.length; i++) {
+      const n = act2Notes.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, n.v);
+      addNote(organEv, freqToMidiNote(n.f * 0.5), st, dur, Math.round(n.v * 0.88));
+    }
+    addNote(choirEv, freqToMidiNote(392.00), secToTicks(1.50, mpqn), secToTicks(1.05, mpqn), 98);
+    addNote(choirEv, freqToMidiNote(587.33), secToTicks(1.50, mpqn), secToTicks(1.05, mpqn), 98);
+
+    for (let r = 0; r < 6; r++) {
+      addNote(drumEv, 38, secToTicks(2.96 + r * 0.048, mpqn), 44, 86 + r * 5);
+    }
+    const act3Notes = new Array(
+      { f: 698.46,  t: 2.60, d: 0.22, v: 116 },
+      { f: 880.00,  t: 2.60, d: 0.22, v: 108 },
+      { f: 783.99,  t: 2.83, d: 0.22, v: 118 },
+      { f: 987.77,  t: 2.83, d: 0.22, v: 110 },
+      { f: 987.77,  t: 3.06, d: 0.07, v: 120 },
+      { f: 1108.73, t: 3.13, d: 0.07, v: 122 },
+      { f: 1318.51, t: 3.20, d: 0.07, v: 124 }
+    );
+    for (let i = 0; i < act3Notes.length; i++) {
+      const n = act3Notes.at(i);
+      addNote(brassEv, freqToMidiNote(n.f), secToTicks(n.t, mpqn), secToTicks(n.d, mpqn), n.v);
+    }
+
+    const finSt = secToTicks(3.28, mpqn);
+    const finDur = secToTicks(1.26, mpqn);
+    addNote(drumEv, 36, finSt, 120, 124);
+    addNote(drumEv, 38, finSt, 120, 120);
+    addNote(drumEv, 49, finSt, 520, 122);
+    addNote(drumEv, 41, finSt, 420, 122);
+    addNote(bassEv, freqToMidiNote(55.00), finSt, finDur, 122);
+
+    const superChords = new Array(
+      { f: 1760.00, v: 120 },
+      { f: 1975.53, v: 98 },
+      { f: 1318.51, v: 114 },
+      { f: 1108.73, v: 110 },
+      { f: 880.00,  v: 114 }
+    );
+    for (let i = 0; i < superChords.length; i++) {
+      const c = superChords.at(i);
+      addNote(brassEv, freqToMidiNote(c.f), finSt, finDur, c.v);
+      addNote(organEv, freqToMidiNote(c.f * 0.5), finSt, finDur, Math.round(c.v * 0.88));
+    }
+    addNote(choirEv, freqToMidiNote(440.00), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(659.25), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(880.00), finSt, finDur, 98);
+
+    const superGliss = new Array(
+      880.00, 1108.73, 1318.51, 1760.00, 2217.46, 2637.02,
+      3520.00, 3951.07, 3520.00, 2637.02, 3520.00, 4186.01
+    );
+    for (let i = 0; i < superGliss.length; i++) {
+      addNote(bellEv, freqToMidiNote(superGliss.at(i)), secToTicks(3.31 + i * 0.065, mpqn), secToTicks(0.95, mpqn), 98);
+    }
+
+    return {
+      folder: '13_victory_super_boss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(4.65, mpqn),
+      parts: new Array(
+        { file: '01_Fanfare_Brass.mid',   name: 'Fanfare Brass',   channel: 0, program: 61, events: brassEv },
+        { file: '02_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 1, program: 19, events: organEv },
+        { file: '03_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 2, program: 52, events: choirEv },
+        { file: '04_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 3, program: 14, events: bellEv },
+        { file: '05_Sub_Bass.mid',        name: 'Sub Bass',        channel: 4, program: 33, events: bassEv },
+        { file: '06_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateStoryEpStartParts() {
+    const mpqn = 500000;
+    const pianoEv = new Array();
+    const bellEv = new Array();
+    const strEv = new Array();
+    const brassEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    const motif = new Array(
+      { f: 659.25, t: 0.00, d: 0.24 },
+      { f: 523.25, t: 0.22, d: 0.16 },
+      { f: 493.88, t: 0.38, d: 0.16 },
+      { f: 440.00, t: 0.54, d: 0.34 }
+    );
+    for (let i = 0; i < motif.length; i++) {
+      const n = motif.at(i);
+      addNote(pianoEv, freqToMidiNote(n.f), secToTicks(n.t, mpqn), secToTicks(n.d * 1.2, mpqn), 104);
+      addNote(bellEv, freqToMidiNote(n.f * 2), secToTicks(n.t, mpqn), secToTicks(n.d * 1.35, mpqn), 88);
+    }
+    addNote(strEv, freqToMidiNote(220.00), 0, secToTicks(0.85, mpqn), 86);
+    addNote(strEv, freqToMidiNote(261.63), 0, secToTicks(0.85, mpqn), 86);
+    addNote(bassEv, freqToMidiNote(110.00), 0, secToTicks(0.80, mpqn), 98);
+
+    addNote(drumEv, 41, secToTicks(0.85, mpqn), 220, 98);
+    addNote(pianoEv, freqToMidiNote(587.33), secToTicks(0.85, mpqn), secToTicks(0.30, mpqn), 102);
+    addNote(bellEv, freqToMidiNote(1174.66), secToTicks(0.85, mpqn), secToTicks(0.42, mpqn), 88);
+    addNote(brassEv, freqToMidiNote(293.66), secToTicks(0.85, mpqn), secToTicks(0.48, mpqn), 92);
+    addNote(brassEv, freqToMidiNote(329.63), secToTicks(1.14, mpqn), secToTicks(0.34, mpqn), 96);
+    addNote(pianoEv, freqToMidiNote(659.25), secToTicks(1.14, mpqn), secToTicks(0.30, mpqn), 102);
+    addNote(bellEv, freqToMidiNote(1661.22), secToTicks(1.14, mpqn), secToTicks(0.38, mpqn), 86);
+
+    const endSt = secToTicks(1.42, mpqn);
+    addNote(drumEv, 41, endSt, 300, 108);
+    addNote(bassEv, freqToMidiNote(55.00), endSt, secToTicks(0.80, mpqn), 106);
+    addNote(brassEv, freqToMidiNote(220.00), endSt, secToTicks(0.78, mpqn), 98);
+    addNote(brassEv, freqToMidiNote(329.63), endSt, secToTicks(0.78, mpqn), 98);
+    addNote(strEv, freqToMidiNote(440.00), endSt, secToTicks(0.80, mpqn), 94);
+    addNote(strEv, freqToMidiNote(523.25), endSt, secToTicks(0.80, mpqn), 94);
+    addNote(pianoEv, freqToMidiNote(880.00), endSt, secToTicks(0.82, mpqn), 108);
+    addNote(bellEv, freqToMidiNote(1318.51), secToTicks(1.46, mpqn), secToTicks(0.75, mpqn), 90);
+    addNote(bellEv, freqToMidiNote(1760.00), secToTicks(1.54, mpqn), secToTicks(0.75, mpqn), 92);
+    addNote(bellEv, freqToMidiNote(1975.53), secToTicks(1.62, mpqn), secToTicks(0.70, mpqn), 88);
+
+    return {
+      folder: '14_story_ep_start',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(2.40, mpqn),
+      parts: new Array(
+        { file: '01_Lead_Piano.mid',   name: 'Lead Piano',   channel: 0, program: 0,  events: pianoEv },
+        { file: '02_Crystal_Bell.mid', name: 'Crystal Bell', channel: 1, program: 14, events: bellEv },
+        { file: '03_Strings.mid',      name: 'Strings',      channel: 2, program: 48, events: strEv },
+        { file: '04_Brass.mid',        name: 'Brass',        channel: 3, program: 61, events: brassEv },
+        { file: '05_Sub_Bass.mid',     name: 'Sub Bass',     channel: 4, program: 33, events: bassEv },
+        { file: '06_Drums.mid',        name: 'Drums',        channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBattleEncounterParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const gtrEv = new Array();
+    const strEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(bellEv, freqToMidiNote(1760.00), 0, secToTicks(0.22, mpqn), 96);
+    addNote(bellEv, freqToMidiNote(2637.02), secToTicks(0.04, mpqn), secToTicks(0.25, mpqn), 96);
+    addNote(drumEv, 41, secToTicks(0.15, mpqn), 240, 116);
+    addNote(drumEv, 49, secToTicks(0.15, mpqn), 380, 114);
+    addNote(bassEv, freqToMidiNote(82.41), secToTicks(0.15, mpqn), secToTicks(0.55, mpqn), 116);
+
+    const encRun = new Array(
+      { f: 329.63, t: 0.18, d: 0.11 },
+      { f: 392.00, t: 0.28, d: 0.11 },
+      { f: 493.88, t: 0.38, d: 0.11 },
+      { f: 587.33, t: 0.48, d: 0.11 },
+      { f: 659.25, t: 0.58, d: 0.14 }
+    );
+    for (let i = 0; i < encRun.length; i++) {
+      const n = encRun.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, 108);
+      addNote(gtrEv, freqToMidiNote(n.f), st, dur, 102);
+    }
+
+    const finSt = secToTicks(0.72, mpqn);
+    const finDur = secToTicks(0.82, mpqn);
+    addNote(drumEv, 36, finSt, 110, 118);
+    addNote(drumEv, 38, finSt, 110, 116);
+    addNote(drumEv, 49, finSt, 420, 116);
+    addNote(drumEv, 41, finSt, 320, 118);
+    addNote(bassEv, freqToMidiNote(82.41), finSt, secToTicks(0.84, mpqn), 118);
+    addPowerChord(gtrEv, 164.81, finSt, finDur, 112);
+    addNote(brassEv, freqToMidiNote(659.25), finSt, finDur, 116);
+    addNote(brassEv, freqToMidiNote(987.77), finSt, finDur, 112);
+    addNote(brassEv, freqToMidiNote(739.99), finSt, finDur, 98);
+    addNote(strEv, freqToMidiNote(659.25), finSt, secToTicks(0.84, mpqn), 104);
+
+    return {
+      folder: '15_battle_encounter',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(1.62, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',         name: 'Brass',         channel: 0, program: 61, events: brassEv },
+        { file: '02_Rhythm_Guitar.mid', name: 'Rhythm Guitar', channel: 1, program: 29, events: gtrEv },
+        { file: '03_Strings.mid',       name: 'Strings',       channel: 2, program: 48, events: strEv },
+        { file: '04_Crystal_Bell.mid',  name: 'Crystal Bell',  channel: 3, program: 14, events: bellEv },
+        { file: '05_Sub_Bass.mid',      name: 'Sub Bass',      channel: 4, program: 33, events: bassEv },
+        { file: '06_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroMidParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const gtrEv = new Array();
+    const strEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 380, 114);
+    addNote(drumEv, 41, 0, 260, 116);
+    addNote(bassEv, freqToMidiNote(55.00), 0, secToTicks(0.70, mpqn), 118);
+    addPowerChord(gtrEv, 220.00, 0, secToTicks(0.65, mpqn), 108);
+    addNote(strEv, freqToMidiNote(659.25), 0, secToTicks(0.68, mpqn), 104);
+
+    const midPhrase = new Array(
+      { f: 698.46, t: 0.65, d: 0.16 },
+      { f: 659.25, t: 0.81, d: 0.16 },
+      { f: 523.25, t: 0.97, d: 0.16 },
+      { f: 493.88, t: 1.13, d: 0.16 },
+      { f: 415.30, t: 1.29, d: 0.18 }
+    );
+    for (let i = 0; i < midPhrase.length; i++) {
+      const n = midPhrase.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, 108);
+      addNote(strEv, freqToMidiNote(n.f), st, dur, 96);
+    }
+    addNote(drumEv, 38, secToTicks(1.13, mpqn), 90, 108);
+    addNote(drumEv, 38, secToTicks(1.29, mpqn), 90, 114);
+
+    const finSt = secToTicks(1.46, mpqn);
+    const finDur = secToTicks(0.70, mpqn);
+    addNote(drumEv, 36, finSt, 110, 118);
+    addNote(drumEv, 38, finSt, 110, 116);
+    addNote(drumEv, 49, finSt, 420, 116);
+    addNote(drumEv, 41, finSt, 320, 118);
+    addNote(bassEv, freqToMidiNote(55.00), finSt, secToTicks(0.72, mpqn), 118);
+    addPowerChord(gtrEv, 220.00, finSt, finDur, 112);
+    addNote(brassEv, freqToMidiNote(659.25), finSt, finDur, 116);
+    addNote(brassEv, freqToMidiNote(440.00), finSt, finDur, 108);
+    addNote(brassEv, freqToMidiNote(523.25), finSt, finDur, 108);
+
+    return {
+      folder: '16_boss_intro_mid',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(2.24, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',         name: 'Brass',         channel: 0, program: 61, events: brassEv },
+        { file: '02_Rhythm_Guitar.mid', name: 'Rhythm Guitar', channel: 1, program: 29, events: gtrEv },
+        { file: '03_Strings.mid',       name: 'Strings',       channel: 2, program: 48, events: strEv },
+        { file: '04_Sub_Bass.mid',      name: 'Sub Bass',      channel: 3, program: 33, events: bassEv },
+        { file: '05_Drums.mid',         name: 'Drums',         channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroHeroicParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const gtrEv = new Array();
+    const arpEv = new Array();
+    const choirEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 400, 116);
+    addNote(drumEv, 41, 0, 260, 118);
+    addNote(bassEv, freqToMidiNote(55.00), 0, secToTicks(0.72, mpqn), 118);
+    addNote(choirEv, freqToMidiNote(220.00), 0, secToTicks(0.72, mpqn), 96);
+    addNote(choirEv, freqToMidiNote(329.63), 0, secToTicks(0.72, mpqn), 96);
+    addNote(brassEv, freqToMidiNote(440.00), 0, secToTicks(0.36, mpqn), 112);
+    addNote(brassEv, freqToMidiNote(659.25), secToTicks(0.36, mpqn), secToTicks(0.38, mpqn), 116);
+
+    const neoRun = new Array(440.00, 493.88, 523.25, 587.33, 659.25, 698.46, 830.61, 880.00, 987.77);
+    for (let i = 0; i < neoRun.length; i++) {
+      const f = neoRun.at(i);
+      const st = secToTicks(0.74 + i * 0.095, mpqn);
+      addNote(arpEv, freqToMidiNote(f * 2), st, secToTicks(0.11, mpqn), 96);
+      addNote(gtrEv, freqToMidiNote(f), st, secToTicks(0.12, mpqn), 106);
+      addNote(drumEv, 36, st, 70, 110);
+      if (i % 2 === 1) addNote(drumEv, 38, st, 75, 112);
+    }
+
+    const finSt = secToTicks(1.62, mpqn);
+    const finDur = secToTicks(0.82, mpqn);
+    addNote(drumEv, 36, finSt, 110, 120);
+    addNote(drumEv, 38, finSt, 110, 118);
+    addNote(drumEv, 49, finSt, 440, 118);
+    addNote(drumEv, 41, finSt, 360, 120);
+    addNote(bassEv, freqToMidiNote(55.00), finSt, secToTicks(0.84, mpqn), 120);
+    addNote(choirEv, freqToMidiNote(440.00), finSt, finDur, 98);
+    addNote(choirEv, freqToMidiNote(659.25), finSt, finDur, 98);
+    addPowerChord(gtrEv, 220.00, finSt, finDur, 114);
+    addNote(brassEv, freqToMidiNote(880.00), finSt, finDur, 118);
+    addNote(brassEv, freqToMidiNote(1046.50), finSt, finDur, 112);
+    addNote(brassEv, freqToMidiNote(1318.51), finSt, finDur, 112);
+
+    return {
+      folder: '17_boss_intro_heroic',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(2.52, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',           name: 'Brass',           channel: 0, program: 61, events: brassEv },
+        { file: '02_Guitar.mid',          name: 'Guitar',          channel: 1, program: 30, events: gtrEv },
+        { file: '03_Neoclassical_Arp.mid',name: 'Neoclassical Arp',channel: 2, program: 46, events: arpEv },
+        { file: '04_Choir.mid',           name: 'Choir',           channel: 3, program: 52, events: choirEv },
+        { file: '05_Sub_Bass.mid',        name: 'Sub Bass',        channel: 4, program: 33, events: bassEv },
+        { file: '06_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroGodParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const organEv = new Array();
+    const choirEv = new Array();
+    const gtrEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 420, 118);
+    addNote(drumEv, 41, 0, 320, 118);
+    addNote(bassEv, freqToMidiNote(36.71), 0, secToTicks(0.92, mpqn), 120);
+    addNote(organEv, freqToMidiNote(146.83), 0, secToTicks(0.90, mpqn), 112);
+    addNote(choirEv, freqToMidiNote(293.66), 0, secToTicks(0.90, mpqn), 102);
+    addNote(choirEv, freqToMidiNote(349.23), 0, secToTicks(0.90, mpqn), 102);
+    addNote(choirEv, freqToMidiNote(587.33), 0, secToTicks(0.90, mpqn), 98);
+    addNote(bellEv, freqToMidiNote(1174.66), secToTicks(0.04, mpqn), secToTicks(0.55, mpqn), 96);
+    addNote(bellEv, freqToMidiNote(1760.00), secToTicks(0.22, mpqn), secToTicks(0.55, mpqn), 96);
+
+    const godRise = new Array(
+      { f: 587.33, t: 0.95, d: 0.22 },
+      { f: 659.25, t: 1.16, d: 0.22 },
+      { f: 739.99, t: 1.37, d: 0.22 },
+      { f: 830.61, t: 1.58, d: 0.24 }
+    );
+    for (let i = 0; i < godRise.length; i++) {
+      const n = godRise.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, 114);
+      addNote(organEv, freqToMidiNote(n.f * 0.5), st, dur, 106);
+      addNote(drumEv, 41, st, 140, 106 + i * 4);
+      addNote(drumEv, 38, st, 100, 100 + i * 5);
+    }
+
+    const finSt = secToTicks(1.82, mpqn);
+    const finDur = secToTicks(0.96, mpqn);
+    addNote(drumEv, 36, finSt, 120, 122);
+    addNote(drumEv, 38, finSt, 120, 120);
+    addNote(drumEv, 49, finSt, 480, 120);
+    addNote(drumEv, 41, finSt, 400, 122);
+    addNote(bassEv, freqToMidiNote(41.20), finSt, secToTicks(0.98, mpqn), 122);
+    addNote(organEv, freqToMidiNote(164.81), finSt, finDur, 114);
+    addNote(choirEv, freqToMidiNote(329.63), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(493.88), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(659.25), finSt, finDur, 100);
+    addPowerChord(gtrEv, 164.81, finSt, finDur, 114);
+    addNote(brassEv, freqToMidiNote(987.77), finSt, finDur, 116);
+    addNote(brassEv, freqToMidiNote(1318.51), finSt, finDur, 120);
+    addNote(brassEv, freqToMidiNote(1479.98), finSt, finDur, 112);
+
+    const godBells = new Array(1318.51, 1661.22, 1975.53, 2637.02, 3322.44);
+    for (let i = 0; i < godBells.length; i++) {
+      addNote(bellEv, freqToMidiNote(godBells.at(i)), secToTicks(1.85 + i * 0.08, mpqn), secToTicks(0.85, mpqn), 96);
+    }
+
+    return {
+      folder: '18_boss_intro_god',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(2.88, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',           name: 'Brass',           channel: 0, program: 61, events: brassEv },
+        { file: '02_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 1, program: 19, events: organEv },
+        { file: '03_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 2, program: 52, events: choirEv },
+        { file: '04_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 3, program: 29, events: gtrEv },
+        { file: '05_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 4, program: 14, events: bellEv },
+        { file: '06_Sub_Bass.mid',        name: 'Sub Bass',        channel: 5, program: 33, events: bassEv },
+        { file: '07_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroTranscendParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const organEv = new Array();
+    const choirEv = new Array();
+    const arpEv = new Array();
+    const gtrEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 440, 120);
+    addNote(drumEv, 41, 0, 320, 120);
+    addNote(bassEv, freqToMidiNote(46.25), 0, secToTicks(0.95, mpqn), 120);
+    addNote(organEv, freqToMidiNote(185.00), 0, secToTicks(0.92, mpqn), 114);
+    addNote(choirEv, freqToMidiNote(369.99), 0, secToTicks(0.92, mpqn), 104);
+    addNote(choirEv, freqToMidiNote(392.00), 0, secToTicks(0.92, mpqn), 100);
+
+    const toccata = new Array(1479.98, 1396.91, 1479.98, 1108.73, 1174.66, 987.77, 1108.73, 739.99);
+    for (let i = 0; i < toccata.length; i++) {
+      addNote(arpEv, freqToMidiNote(toccata.at(i)), secToTicks(0.06 + i * 0.095, mpqn), secToTicks(0.12, mpqn), 98);
+    }
+
+    const climb = new Array(
+      { f: 739.99, t: 0.92, d: 0.22 },
+      { f: 830.61, t: 1.14, d: 0.22 },
+      { f: 880.00, t: 1.36, d: 0.22 },
+      { f: 987.77, t: 1.58, d: 0.24 }
+    );
+    for (let i = 0; i < climb.length; i++) {
+      const n = climb.at(i);
+      const st = secToTicks(n.t, mpqn);
+      const dur = secToTicks(n.d, mpqn);
+      addNote(brassEv, freqToMidiNote(n.f), st, dur, 114);
+      addNote(organEv, freqToMidiNote(n.f * 0.5), st, dur, 108);
+      addNote(drumEv, 38, st, 100, 102 + i * 5);
+    }
+
+    const finSt = secToTicks(1.84, mpqn);
+    const finDur = secToTicks(1.15, mpqn);
+    addNote(drumEv, 36, finSt, 120, 122);
+    addNote(drumEv, 38, finSt, 120, 120);
+    addNote(drumEv, 49, finSt, 480, 120);
+    addNote(drumEv, 41, finSt, 420, 122);
+    addNote(bassEv, freqToMidiNote(51.91), finSt, secToTicks(1.18, mpqn), 122);
+    addNote(organEv, freqToMidiNote(207.65), finSt, finDur, 116);
+    addNote(choirEv, freqToMidiNote(415.30), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(622.25), finSt, finDur, 104);
+    addPowerChord(gtrEv, 207.65, finSt, finDur, 114);
+    addNote(brassEv, freqToMidiNote(1244.51), finSt, finDur, 116);
+    addNote(brassEv, freqToMidiNote(1661.22), finSt, finDur, 120);
+    addNote(brassEv, freqToMidiNote(1864.66), finSt, finDur, 112);
+
+    const tBells = new Array(1661.22, 2093.00, 2489.02, 3322.44, 3729.31);
+    for (let i = 0; i < tBells.length; i++) {
+      addNote(bellEv, freqToMidiNote(tBells.at(i)), secToTicks(1.88 + i * 0.09, mpqn), secToTicks(0.90, mpqn), 96);
+    }
+
+    return {
+      folder: '19_boss_intro_transcend',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(3.12, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',           name: 'Brass',           channel: 0, program: 61, events: brassEv },
+        { file: '02_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 1, program: 19, events: organEv },
+        { file: '03_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 2, program: 52, events: choirEv },
+        { file: '04_Toccata_Arp.mid',     name: 'Toccata Arp',     channel: 3, program: 46, events: arpEv },
+        { file: '05_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 4, program: 29, events: gtrEv },
+        { file: '06_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 5, program: 14, events: bellEv },
+        { file: '07_Sub_Bass.mid',        name: 'Sub Bass',        channel: 6, program: 33, events: bassEv },
+        { file: '08_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroAbyssParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const organEv = new Array();
+    const choirEv = new Array();
+    const arpEv = new Array();
+    const gtrEv = new Array();
+    const strEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 460, 120);
+    addNote(drumEv, 41, 0, 360, 122);
+    addNote(bassEv, freqToMidiNote(32.70), 0, secToTicks(1.10, mpqn), 122);
+    addNote(organEv, freqToMidiNote(130.81), 0, secToTicks(1.05, mpqn), 114);
+    addNote(organEv, freqToMidiNote(185.00), 0, secToTicks(1.05, mpqn), 110);
+    addNote(choirEv, freqToMidiNote(261.63), 0, secToTicks(1.05, mpqn), 104);
+    addNote(choirEv, freqToMidiNote(277.18), 0, secToTicks(1.05, mpqn), 100);
+    addNote(choirEv, freqToMidiNote(369.99), 0, secToTicks(1.05, mpqn), 100);
+    addNote(strEv, freqToMidiNote(1046.50), secToTicks(0.04, mpqn), secToTicks(0.95, mpqn), 102);
+    addNote(strEv, freqToMidiNote(1479.98), secToTicks(0.04, mpqn), secToTicks(0.95, mpqn), 102);
+
+    const abyssStorm = new Array(
+      523.25, 622.25, 783.99, 1046.50, 554.37, 659.25, 830.61, 1108.73,
+      587.33, 698.46, 880.00, 1174.66, 659.25, 830.61, 987.77, 1318.51
+    );
+    for (let i = 0; i < abyssStorm.length; i++) {
+      const f = abyssStorm.at(i);
+      const st = secToTicks(0.96 + i * 0.072, mpqn);
+      addNote(arpEv, freqToMidiNote(f * 2), st, secToTicks(0.09, mpqn), 98);
+      addNote(drumEv, 36, st, 60, 112);
+      if (i % 2 === 1) addNote(drumEv, 38, st, 65, 114);
+    }
+
+    const finSt = secToTicks(2.15, mpqn);
+    const finDur = secToTicks(1.28, mpqn);
+    addNote(drumEv, 36, finSt, 120, 124);
+    addNote(drumEv, 38, finSt, 120, 122);
+    addNote(drumEv, 49, finSt, 500, 122);
+    addNote(drumEv, 41, finSt, 440, 124);
+    addNote(bassEv, freqToMidiNote(27.50), finSt, secToTicks(1.30, mpqn), 124);
+    addNote(organEv, freqToMidiNote(110.00), finSt, finDur, 116);
+    addNote(choirEv, freqToMidiNote(220.00), finSt, finDur, 106);
+    addNote(choirEv, freqToMidiNote(329.63), finSt, finDur, 106);
+    addNote(choirEv, freqToMidiNote(523.25), finSt, finDur, 102);
+    addPowerChord(gtrEv, 110.00, finSt, finDur, 116);
+    addNote(brassEv, freqToMidiNote(880.00), finSt, finDur, 118);
+    addNote(brassEv, freqToMidiNote(1046.50), finSt, finDur, 114);
+    addNote(brassEv, freqToMidiNote(1318.51), finSt, finDur, 118);
+    addNote(brassEv, freqToMidiNote(1975.53), finSt, finDur, 108);
+
+    const aBells = new Array(1760.00, 2093.00, 2637.02, 3520.00, 3951.07, 4186.01);
+    for (let i = 0; i < aBells.length; i++) {
+      addNote(bellEv, freqToMidiNote(aBells.at(i)), secToTicks(2.18 + i * 0.08, mpqn), secToTicks(1.05, mpqn), 98);
+    }
+
+    return {
+      folder: '20_boss_intro_abyss',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(3.52, mpqn),
+      parts: new Array(
+        { file: '01_Brass.mid',           name: 'Brass',           channel: 0, program: 61, events: brassEv },
+        { file: '02_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 1, program: 19, events: organEv },
+        { file: '03_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 2, program: 52, events: choirEv },
+        { file: '04_32nd_Storm_Arp.mid',  name: '32nd Storm Arp',  channel: 3, program: 46, events: arpEv },
+        { file: '05_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 4, program: 29, events: gtrEv },
+        { file: '06_Strings.mid',         name: 'Strings',         channel: 5, program: 48, events: strEv },
+        { file: '07_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 6, program: 14, events: bellEv },
+        { file: '08_Sub_Bass.mid',        name: 'Sub Bass',        channel: 7, program: 33, events: bassEv },
+        { file: '09_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroApocalypseParts() {
+    const mpqn = 500000;
+    const leadEv = new Array();
+    const harmEv = new Array();
+    const gtrEv = new Array();
+    const pianoEv = new Array();
+    const strEv = new Array();
+    const brassEv = new Array();
+    const choirEv = new Array();
+    const organEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 420, 114);
+    addNote(drumEv, 41, 0, 340, 116);
+    addNote(bassEv, freqToMidiNote(34.65), 0, secToTicks(1.18, mpqn), 118);
+    addNote(organEv, freqToMidiNote(69.30), 0, secToTicks(1.15, mpqn), 110);
+    addNote(choirEv, freqToMidiNote(277.18), 0, secToTicks(1.15, mpqn), 104);
+    addNote(choirEv, freqToMidiNote(329.63), 0, secToTicks(1.15, mpqn), 100);
+    addNote(choirEv, freqToMidiNote(415.30), 0, secToTicks(1.15, mpqn), 98);
+    addNote(pianoEv, freqToMidiNote(830.61), secToTicks(0.04, mpqn), secToTicks(0.55, mpqn), 104);
+    addNote(pianoEv, freqToMidiNote(1244.51), secToTicks(0.34, mpqn), secToTicks(0.55, mpqn), 104);
+    addNote(pianoEv, freqToMidiNote(1318.51), secToTicks(0.64, mpqn), secToTicks(0.55, mpqn), 108);
+    addNote(bellEv, freqToMidiNote(1661.22), secToTicks(0.04, mpqn), secToTicks(1.05, mpqn), 94);
+    addNote(bellEv, freqToMidiNote(2489.02), secToTicks(0.64, mpqn), secToTicks(0.95, mpqn), 94);
+
+    const dramaHits = new Array(
+      { f: 880.00,  h: 1108.73, b: 110.00, t: 1.18, d: 0.15 },
+      { f: 880.00,  h: 1108.73, b: 110.00, t: 1.35, d: 0.15 },
+      { f: 1108.73, h: 1318.51, b: 110.00, t: 1.52, d: 0.44 },
+      { f: 987.77,  h: 1244.51, b: 123.47, t: 1.98, d: 0.15 },
+      { f: 1046.50, h: 1244.51, b: 103.83, t: 2.15, d: 0.15 },
+      { f: 1244.51, h: 1479.98, b: 103.83, t: 2.32, d: 0.22 }
+    );
+    for (let i = 0; i < dramaHits.length; i++) {
+      const h = dramaHits.at(i);
+      const st = secToTicks(h.t, mpqn);
+      const dur = secToTicks(h.d, mpqn);
+      addNote(drumEv, 36, st, 110, 118);
+      addNote(drumEv, 38, st, 110, 116);
+      addNote(drumEv, 41, st, 180, 114);
+      addNote(bassEv, freqToMidiNote(h.b * 0.5), st, dur + 40, 118);
+      addPowerChord(gtrEv, h.b * 2, st, dur, 112);
+      addNote(leadEv, freqToMidiNote(h.f), st, dur + 30, 116);
+      addNote(harmEv, freqToMidiNote(h.h), st, dur + 30, 108);
+      addNote(strEv, freqToMidiNote(h.f), st, dur + 40, 104);
+      if (i === 2 || i === 5) addNote(drumEv, 49, st, 400, 114);
+    }
+
+    const finSt = secToTicks(2.56, mpqn);
+    const finDur = secToTicks(1.40, mpqn);
+    addNote(drumEv, 36, finSt, 120, 124);
+    addNote(drumEv, 38, finSt, 120, 120);
+    addNote(drumEv, 49, finSt, 520, 122);
+    addNote(drumEv, 41, finSt, 460, 122);
+    addNote(bassEv, freqToMidiNote(34.65), finSt, secToTicks(1.44, mpqn), 124);
+    addNote(organEv, freqToMidiNote(69.30), finSt, finDur, 112);
+    addNote(choirEv, freqToMidiNote(277.18), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(415.30), finSt, finDur, 104);
+    addNote(choirEv, freqToMidiNote(554.37), finSt, finDur, 100);
+    addPowerChord(gtrEv, 138.59, finSt, finDur, 114);
+    addNote(leadEv, freqToMidiNote(1318.51), finSt, finDur, 120);
+    addNote(harmEv, freqToMidiNote(1661.22), finSt, finDur, 110);
+    addNote(brassEv, freqToMidiNote(830.61), finSt, finDur, 112);
+    addNote(strEv, freqToMidiNote(1318.51), finSt, finDur, 106);
+    addNote(strEv, freqToMidiNote(1244.51), finSt, finDur, 102);
+
+    return {
+      folder: '21_boss_intro_apocalypse',
+      mpqn,
+      num: 4,
+      denPow2: 2,
+      endTick: secToTicks(4.05, mpqn),
+      parts: new Array(
+        { file: '01_Lead_Melody.mid',     name: 'Lead Melody',     channel: 0,  program: 30, events: leadEv },
+        { file: '02_Twin_Harmony.mid',    name: 'Twin Harmony',    channel: 1,  program: 30, events: harmEv },
+        { file: '03_Rhythm_Guitar.mid',   name: 'Rhythm Guitar',   channel: 2,  program: 29, events: gtrEv },
+        { file: '04_Grand_Piano.mid',     name: 'Grand Piano',     channel: 3,  program: 0,  events: pianoEv },
+        { file: '05_Strings.mid',         name: 'Strings',         channel: 4,  program: 48, events: strEv },
+        { file: '06_Brass.mid',           name: 'Brass',           channel: 5,  program: 61, events: brassEv },
+        { file: '07_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 6,  program: 52, events: choirEv },
+        { file: '08_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 7,  program: 19, events: organEv },
+        { file: '09_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 8,  program: 14, events: bellEv },
+        { file: '10_Sub_Bass.mid',        name: 'Sub Bass',        channel: 10, program: 33, events: bassEv },
+        { file: '11_Drums.mid',           name: 'Drums',           channel: 9,  program: 0,  events: drumEv }
+      )
+    };
+  }
+
+  function generateBossIntroImperialParts() {
+    const mpqn = 500000;
+    const brassEv = new Array();
+    const organEv = new Array();
+    const choirEv = new Array();
+    const strEv = new Array();
+    const bellEv = new Array();
+    const bassEv = new Array();
+    const drumEv = new Array();
+
+    addNote(drumEv, 49, 0, 440, 120);
+    addNote(drumEv, 41, 0, 340, 122);
+    addNote(bassEv, freqToMidiNote(30.87), 0, secToTicks(1.05, mpqn), 122);
+    addNote(organEv, freqToMidiNote(61.74), 0, secToTicks(1.00, mpqn), 114);
+    addNote(organEv, freqToMidiNote(123.47), 0, secToTicks(1.00, mpqn), 108);
+addNote(choirEv, freqToMidiNote(246.94), 0, secToTicks(1.00, mpqn), 104);
+addNote(choirEv, freqToMidiNote(293.66), 0, secToTicks(1.00, mpqn), 102);
+addNote(bellEv, freqToMidiNote(987.77), secToTicks(0.02, mpqn), secToTicks(0.95, mpqn), 96);
+addNote(bellEv, freqToMidiNote(1479.98), secToTicks(0.18, mpqn), secToTicks(0.95, mpqn), 96);
+const royalCalls = new Array(
+{ f: 493.88, b: 61.74, t: 1.00, d: 0.16 },
+{ f: 739.99, b: 61.74, t: 1.18, d: 0.34 },
+{ f: 783.99, b: 98.00, t: 1.56, d: 0.16 },
+{ f: 987.77, b: 98.00, t: 1.74, d: 0.34 },
+{ f: 932.33, b: 92.50, t: 2.12, d: 0.24 }
+);
+for (let i = 0; i < royalCalls.length; i++) {
+const n = royalCalls.at(i);
+const st = secToTicks(n.t, mpqn);
+const dur = secToTicks(n.d, mpqn);
+addNote(drumEv, 36, st, 110, 118);
+addNote(drumEv, 38, st, 110, 116);
+addNote(drumEv, 41, st, 180, 116);
+addNote(bassEv, freqToMidiNote(n.b * 0.5), st, dur + 40, 118);
+addNote(brassEv, freqToMidiNote(n.f), st, dur + 25, 116);
+addNote(organEv, freqToMidiNote(n.f * 0.5), st, dur + 25, 108);
+if (i === 1 || i === 3) addNote(drumEv, 49, st, 380, 112);
+}
+const finSt = secToTicks(2.38, mpqn);
+const finDur = secToTicks(1.20, mpqn);
+addNote(drumEv, 36, finSt, 120, 124);
+addNote(drumEv, 38, finSt, 120, 120);
+addNote(drumEv, 49, finSt, 500, 122);
+addNote(drumEv, 41, finSt, 440, 124);
+addNote(bassEv, freqToMidiNote(30.87), finSt, secToTicks(1.22, mpqn), 124);
+addNote(organEv, freqToMidiNote(61.74), finSt, finDur, 114);
+addNote(organEv, freqToMidiNote(123.47), finSt, finDur, 110);
+addNote(choirEv, freqToMidiNote(246.94), finSt, finDur, 106);
+addNote(choirEv, freqToMidiNote(369.99), finSt, finDur, 106);
+addNote(brassEv, freqToMidiNote(987.77), finSt, finDur, 120);
+addNote(brassEv, freqToMidiNote(739.99), finSt, finDur, 112);
+addNote(brassEv, freqToMidiNote(1108.73), finSt, finDur, 110);
+addNote(strEv, freqToMidiNote(987.77), finSt, finDur, 108);
+return {
+folder: '22_boss_intro_imperial',
+mpqn,
+num: 4,
+denPow2: 2,
+endTick: secToTicks(3.65, mpqn),
+parts: new Array(
+{ file: '01_Imperial_Brass.mid',  name: 'Imperial Brass',  channel: 0, program: 61, events: brassEv },
+{ file: '02_Pipe_Organ.mid',      name: 'Pipe Organ',      channel: 1, program: 19, events: organEv },
+{ file: '03_Cathedral_Choir.mid', name: 'Cathedral Choir', channel: 2, program: 52, events: choirEv },
+{ file: '04_Strings.mid',         name: 'Strings',         channel: 3, program: 48, events: strEv },
+{ file: '05_Crystal_Bell.mid',    name: 'Crystal Bell',    channel: 4, program: 14, events: bellEv },
+{ file: '06_Sub_Bass.mid',        name: 'Sub Bass',        channel: 5, program: 33, events: bassEv },
+{ file: '07_Drums.mid',           name: 'Drums',           channel: 9, program: 0,  events: drumEv }
+)
+};
+}
+let crcTable = null;
+function getCrc32(u8) {
+
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        crcTable[n] = c;
+      }
+    }
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) {
+      crc = crcTable[(crc ^ u8.at(i)) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function pushUint32LE(arr, val) {
+    arr.push(val & 0xFF, (val >>> 8) & 0xFF, (val >>> 16) & 0xFF, (val >>> 24) & 0xFF);
+  }
+
+  function pushUint16LE(arr, val) {
+    arr.push(val & 0xFF, (val >>> 8) & 0xFF);
+  }
+
+  function buildZipBlob(entries) {
+    const localParts = new Array();
+    const centralDir = new Array();
+    let offset = 0;
+
+    for (let i = 0; i < entries.length; i++) {
+      const ent = entries.at(i);
+      const nameBytes = encodeAsciiBytes(ent.path);
+      const data = ent.data;
+      const crc = getCrc32(data);
+      const size = data.length;
+
+      const localHeader = new Array();
+      pushUint32LE(localHeader, 0x04034B50);
+      pushUint16LE(localHeader, 20);
+      pushUint16LE(localHeader, 0x0000);
+      pushUint16LE(localHeader, 0);
+      pushUint16LE(localHeader, 0);
+      pushUint16LE(localHeader, 0);
+      pushUint32LE(localHeader, crc);
+      pushUint32LE(localHeader, size);
+      pushUint32LE(localHeader, size);
+      pushUint16LE(localHeader, nameBytes.length);
+      pushUint16LE(localHeader, 0);
+      for (let b = 0; b < nameBytes.length; b++) localHeader.push(nameBytes.at(b));
+
+      const lhU8 = new Uint8Array(localHeader);
+      localParts.push(lhU8, data);
+
+      pushUint32LE(centralDir, 0x02014B50);
+      pushUint16LE(centralDir, 20);
+      pushUint16LE(centralDir, 20);
+      pushUint16LE(centralDir, 0x0000);
+      pushUint16LE(centralDir, 0);
+      pushUint16LE(centralDir, 0);
+      pushUint16LE(centralDir, 0);
+      pushUint32LE(centralDir, crc);
+      pushUint32LE(centralDir, size);
+      pushUint32LE(centralDir, size);
+      pushUint16LE(centralDir, nameBytes.length);
+      pushUint16LE(centralDir, 0);
+      pushUint16LE(centralDir, 0);
+      pushUint16LE(centralDir, 0);
+      pushUint16LE(centralDir, 0);
+      pushUint32LE(centralDir, 0);
+      pushUint32LE(centralDir, offset);
+      for (let b = 0; b < nameBytes.length; b++) centralDir.push(nameBytes.at(b));
+
+      offset += lhU8.length + size;
+    }
+
+    const cdU8 = new Uint8Array(centralDir);
+    const eocd = new Array();
+    pushUint32LE(eocd, 0x06054B50);
+    pushUint16LE(eocd, 0);
+    pushUint16LE(eocd, 0);
+    pushUint16LE(eocd, entries.length);
+    pushUint16LE(eocd, entries.length);
+    pushUint32LE(eocd, cdU8.length);
+    pushUint32LE(eocd, offset);
+    pushUint16LE(eocd, 0);
+
+    return new Blob([...localParts, cdU8, new Uint8Array(eocd)], { type: 'application/zip' });
+  }
+
+  window.downloadBossBgmMidiZip = function() {
+    try {
+      if (!window.APOCALYPSE_BOSS_DATA && typeof window.startModalSceneBgm === 'function') {
+        window.startModalSceneBgm('apocalypse_boss');
+        if (typeof window.stopModalSceneBgm === 'function') window.stopModalSceneBgm();
+      }
+      if (!window.IMPERIAL_BOSS_DATA && typeof window.startModalSceneBgm === 'function') {
+        window.startModalSceneBgm('imperial_boss');
+        if (typeof window.stopModalSceneBgm === 'function') window.stopModalSceneBgm();
+      }
+
+      if (!window.MID_BOSS_CELTIC_DATA || !window.HEROIC_FINAL_DATA || !window.FINAL_BOSS_GENESIS_DATA || !window.TRANSCEND_BOSS_DATA || !window.ABYSS_OVERLORD_DATA || !window.APOCALYPSE_BOSS_DATA || !window.IMPERIAL_BOSS_DATA) {
+        alert('⚠️ 音源データが読み込まれていません（sounds.html を確認してください）。');
+        return;
+      }
+
+      const songs = new Array(
+        generateMidBossParts(),
+        generateHeroicBossParts(),
+        generateFinalBossParts(),
+        generateStoryMenuParts(),
+        generateTranscendBossParts(),
+        generateAbyssBossParts(),
+        generateEndingRollParts(),
+        generateApocalypseBossParts(),
+        generateImperialBossParts(),
+        generateGuildWarParts(),
+        generateVictoryNormalParts(),
+        generateVictoryBossParts(),
+        generateVictorySuperBossParts(),
+        generateStoryEpStartParts(),
+        generateBattleEncounterParts(),
+        generateBossIntroMidParts(),
+        generateBossIntroHeroicParts(),
+        generateBossIntroGodParts(),
+        generateBossIntroTranscendParts(),
+        generateBossIntroAbyssParts(),
+        generateBossIntroApocalypseParts(),
+        generateBossIntroImperialParts()
+      );
+
+      let totalNotes = 0;
+      const zipEntries = new Array();
+      for (let i = 0; i < songs.length; i++) {
+        const song = songs.at(i);
+        const fullMidi = buildSmfBinary(song.mpqn, song.num, song.denPow2, song.parts, song.endTick, false);
+        zipEntries.push({
+          path: `${song.folder}/00_FULL_PARAOUT.mid`,
+          data: fullMidi
+        });
+
+        for (let p = 0; p < song.parts.length; p++) {
+          const part = song.parts.at(p);
+          totalNotes += Math.floor(part.events.length / 2);
+          const singleMidi = buildSmfBinary(song.mpqn, song.num, song.denPow2, new Array(part), song.endTick, true);
+          zipEntries.push({
+            path: `${song.folder}/${part.file}`,
+            data: singleMidi
+          });
+        }
+      }
+
+      const zipBlob = buildZipBlob(zipEntries);
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nogamin_bgm22_midi_paraout.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+      if (typeof celebrate === 'function') {
+        celebrate(`📦 全22曲パラアウトMIDI出力完了（計 ${totalNotes} ノート収録）`, 4200);
+      }
+    } catch (e) {
+      alert('MIDI ZIP生成エラー: ' + (e && e.message ? e.message : e));
+    }
+  };
+})();
+</script>
