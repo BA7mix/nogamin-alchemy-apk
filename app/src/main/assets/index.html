@@ -5370,6 +5370,8 @@ body::-webkit-scrollbar,
 
 
 <script>
+var saveData = window.saveData || {};
+window.saveData = saveData;
 // ============================================================================
 // 【共通用語・ステータス・通貨一括管理マスター（表記揺れ＆タイポ防止）】
 // ============================================================================
@@ -8201,25 +8203,43 @@ window.resolveShopItemSvg = function(p) {
   #alchemyBootLoader canvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
   }
-  @keyframes pkrsLoadingPulse {
-    0%, 100% { opacity: 0.35; letter-spacing: 0.34em; }
-    50%      { opacity: 1.0;  letter-spacing: 0.42em; }
+  @keyframes pkrsLoadingWave {
+    0%, 100% { opacity: 0.28; transform: translateY(0px) scale(0.96); color: #94a3b8; text-shadow: 0 0 6px rgba(130, 243, 240, 0.2); }
+    35%      { opacity: 1.0;  transform: translateY(-5px) scale(1.08); color: #ffffff; text-shadow: 0 0 14px #82f3f0, 0 0 28px #38bdf8; }
+    70%      { opacity: 0.72; transform: translateY(1px) scale(1.0); color: #cbd5e1; text-shadow: 0 0 10px rgba(130, 243, 240, 0.5); }
+  }
+  @keyframes pkrsLoadingBarSweep {
+    0%   { transform: translateX(-120%); }
+    100% { transform: translateX(220%); }
   }
   .pkrs-black-loading-veil {
     position: absolute; inset: 0; z-index: 30; background: #000000;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
     pointer-events: auto;
-    transition: opacity 0.45s ease, visibility 0.45s ease;
+    transition: opacity 0.55s ease, visibility 0.55s ease;
   }
   .pkrs-black-loading-veil.fade-away {
     opacity: 0; visibility: hidden; pointer-events: none;
   }
   .pkrs-black-loading-txt {
-    font-family: 'Share Tech Mono', 'Orbitron', monospace;
-    font-size: clamp(0.9rem, 3vw, 1.12rem);
-    font-weight: 900; color: #e2e8f0; letter-spacing: 0.38em;
-    text-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
-    animation: pkrsLoadingPulse 1.4s ease-in-out infinite;
+    display: inline-flex; align-items: center; gap: 0.28em;
+    font-family: 'Orbitron', 'Share Tech Mono', monospace;
+    font-size: clamp(0.95rem, 3.2vw, 1.2rem);
+    font-weight: 900;
+  }
+  .pkrs-black-loading-txt span {
+    display: inline-block;
+    animation: pkrsLoadingWave 1.5s ease-in-out infinite;
+    animation-delay: calc(var(--ci, 0) * 0.1s);
+  }
+  .pkrs-black-loading-bar {
+    width: min(190px, 52vw); height: 2px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.18); overflow: hidden; position: relative;
+  }
+  .pkrs-black-loading-bar::after {
+    content: ""; position: absolute; inset: 0; width: 45%;
+    background: linear-gradient(90deg, transparent, #82f3f0, #ffffff, transparent);
+    animation: pkrsLoadingBarSweep 1.35s ease-in-out infinite;
   }
   #introStage {
     position: absolute; inset: 0; z-index: 20;
@@ -8700,7 +8720,10 @@ window.resolveShopItemSvg = function(p) {
 
 <div id="introStage">
   <div class="pkrs-black-loading-veil" id="pkrsBlackLoadingVeil">
-    <div class="pkrs-black-loading-txt">LOADING...</div>
+    <div class="pkrs-black-loading-txt" aria-label="LOADING...">
+      <span style="--ci:0">L</span><span style="--ci:1">O</span><span style="--ci:2">A</span><span style="--ci:3">D</span><span style="--ci:4">I</span><span style="--ci:5">N</span><span style="--ci:6">G</span><span style="--ci:7">.</span><span style="--ci:8">.</span><span style="--ci:9">.</span>
+    </div>
+    <div class="pkrs-black-loading-bar"></div>
   </div>
   <div class="pkrs-logo-card" id="pkrsCard">
     <div class="pkrs-logo-wrap">
@@ -8777,6 +8800,10 @@ window.resolveShopItemSvg = function(p) {
   </defs>
 </svg>
 <div class="hud-overlay" id="reactorHud">
+  <div style="position:absolute; top:calc(8px + env(safe-area-inset-top, 0px)); left:10px; right:10px; z-index:40; display:flex; justify-content:space-between; align-items:center; pointer-events:none;">
+    <button type="button" id="bootVerInfoBtn" style="pointer-events:auto; padding:3px 9px; border-radius:999px; border:1px solid rgba(130,243,240,0.45); background:rgba(8,12,26,0.82); color:#82f3f0; font-family:'Share Tech Mono',monospace; font-size:0.62rem; font-weight:900; cursor:pointer;">📋 VER</button>
+    <button type="button" id="bootRepairCacheBtn" style="pointer-events:auto; padding:3px 9px; border-radius:999px; border:1px solid rgba(255,227,77,0.45); background:rgba(8,12,26,0.82); color:#fde047; font-family:'Share Tech Mono',monospace; font-size:0.62rem; font-weight:900; cursor:pointer;">🔧 キャッシュ修復</button>
+  </div>
   <div class="title-box">
     <svg class="v6-title-emblem" viewBox="0 0 860 220" preserveAspectRatio="xMidYMid meet" aria-label="のがみん ALCHEMY VI"><use href="#svg-nogamin-logo-v6"></use></svg>
   </div>
@@ -10557,7 +10584,7 @@ const LAYOUT_CFG = {
     statusEl.textContent = isSecondVisit ? 'SEAM PRESSURIZED — CORE TEMP [8,400K / HOT START READY]' : 'SEAM LOCKED — CORE TEMP [1,200K / 0%]';
     if (btnLabel) btnLabel.textContent = isSecondVisit ? '高圧一斉解放・同期中...' : '炉心解放・重起動';
     const blackLoadingVeil = document.getElementById('pkrsBlackLoadingVeil');
-    const preLoadWaitMs = isSecondVisit ? 0 : 3000;
+    const preLoadWaitMs = isSecondVisit ? 0 : 4200;
     if (blackLoadingVeil) {
       if (isSecondVisit) {
         blackLoadingVeil.classList.add('fade-away');
@@ -10578,6 +10605,9 @@ const LAYOUT_CFG = {
       skipIntroFn = null;
       skipTapHint.style.display = 'none';
       introStage.classList.add('hidden');
+      if (typeof window._onIntroStageFinished === 'function') {
+        window._onIntroStageFinished();
+      }
     };
     skipIntroFn = isSecondVisit ? finishIntro : null;
     seqTimers.push(setTimeout(() => {
@@ -10633,11 +10663,67 @@ const LAYOUT_CFG = {
     if (isPointInsideReactorCore(e.clientX, e.clientY)) btn.click();
   });
 
+  window._bootIgnitionGateReason = '';
+  window.setBootIgnitionGate = (locked, reasonMsg = '') => {
+    window._bootIgnitionGateReason = locked ? (reasonMsg || 'LOCKED') : '';
+    if (locked) {
+      btn.disabled = true;
+      if (btnLabel) btnLabel.textContent = reasonMsg || '初期設定待機中...';
+      if (statusEl && reasonMsg) statusEl.textContent = '🔒 ' + reasonMsg;
+    } else if (!isBooting) {
+      btn.disabled = false;
+      if (btnLabel) btnLabel.textContent = isWarmStandby ? '高圧一斉解放・起動 (1.9s)' : '炉心解放・重起動';
+      if (statusEl) {
+        statusEl.classList.remove('error-alert');
+        statusEl.textContent = isWarmStandby
+          ? 'SEAM PRESSURIZED — CORE TEMP [8,400K / HOT START READY]'
+          : 'SEAM LOCKED — CORE TEMP [1,200K / READY]';
+      }
+    }
+  };
+  window.enterBootUpdateStandby = () => {
+    clearAllTimers();
+    wakeReactorLoad();
+    window._bootUpdateHold = true;
+    isBooting = false;
+    isWarmStandby = false;
+    warmPress = 0.0;
+    gates.fill(0); gateStarts.fill(-1);
+    backGates.fill(0); backGateStarts.fill(-1);
+    simViewport.classList.remove('fade-out', 'is-hidden-completely', 'is-hot-start');
+    introStage.classList.add('hidden');
+    btn.disabled = true;
+    if (btnLabel) btnLabel.textContent = 'SYSTEM UPDATE REQUIRED';
+    setLoadProgress(0, 'PHASE: SEAM LOCKED [UPDATE DETECTED]');
+    if (statusEl) {
+      statusEl.classList.remove('error-alert');
+      statusEl.textContent = '🔄 UPDATE DETECTED — 魔力炉を閉鎖して待機中';
+    }
+  };
+
+  document.getElementById('bootVerInfoBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const verTxt = document.getElementById('appVersionText')?.textContent || 'NA v6.x / PKRS.LAB';
+    const note = window._latestPatchNoteSummary || '最新バージョンで稼働中です。';
+    alert(`【${verTxt}】\n\n${note}`);
+  });
+  document.getElementById('bootRepairCacheBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!confirm('セーブデータを保持したまま、マスタキャッシュと起動履歴のみを修復・再読み込みしますか？')) return;
+    try {
+      localStorage.removeItem('nogamin_master_snapshot_v1');
+      localStorage.removeItem('nogamin_boot_intro_seen_v1');
+      localStorage.removeItem('nogamin_last_seen_update_sig');
+    } catch (err) {}
+    location.reload();
+  });
+
   btn.addEventListener('click', () => {
-    if (isBooting) return;
+    if (isBooting || window._bootIgnitionGateReason || window._bootUpdateHold) return;
     isBooting = true; btn.disabled = true;
     if (isWarmStandby) {
       triggerBootSound('hotstart');
+      if (typeof window.playVocoderTitleCall === 'function') window.playVocoderTitleCall('hot');
       openDurSec = 1.15;
       const t0 = performance.now() * 0.001;
       for (let i = 0; i < 6; i++) gateStarts[i] = t0;
@@ -10661,6 +10747,9 @@ const LAYOUT_CFG = {
       return;
     }
     triggerBootSound('start');
+    if (typeof window.playVocoderTitleCall === 'function') {
+      seqTimers.push(setTimeout(() => window.playVocoderTitleCall('boot'), 260));
+    }
     openDurSec = 3.35;
     gates.fill(0); gateStarts.fill(-1); gateSlammed.fill(0);
     backGates.fill(0); backGateStarts.fill(-1); backGateSlammed.fill(0);
@@ -10716,7 +10805,8 @@ const LAYOUT_CFG = {
   const BOOT_SEEN_KEY = 'nogamin_boot_intro_seen_v1';
   let isHotBootProd = false;
   try { isHotBootProd = localStorage.getItem(BOOT_SEEN_KEY) === '1'; } catch (e) {}
-  window._isSheetMasterLoaded = false;
+  const wasAlreadyFinishedEarly = Boolean(window.isBootFinished || window._isSheetMasterLoaded);
+  window._isSheetMasterLoaded = wasAlreadyFinishedEarly;
   window.updateBootProgress = (pct, msg) => {
     if (isBooting && !isWarmStandby) return;
     setLoadProgress(pct, msg ? ('PHASE: ' + msg) : '');
@@ -10725,10 +10815,12 @@ const LAYOUT_CFG = {
   window.finishAlchemyBootLoader = () => {
     window._isSheetMasterLoaded = true;
     window.isBootFinished = true;
+    if (window._bootUpdateHold) return;
     if (typeof window._onSheetLoadedHook === 'function') {
       window._onSheetLoadedHook();
     }
     if (isWarmStandby) {
+      if (window._bootIgnitionGateReason) return;
       try { localStorage.setItem(BOOT_SEEN_KEY, '1'); } catch (e) {}
       if (!isBooting) {
         if (btnLabel) btnLabel.textContent = '高圧一斉解放・起動 (1.9s)';
@@ -11040,6 +11132,9 @@ const LAYOUT_CFG = {
     window.failAlchemyBootLoader(pendingBootErr);
   } else {
     playIntroSequence(isHotBootProd);
+    if (wasAlreadyFinishedEarly && isHotBootProd) {
+      window.finishAlchemyBootLoader();
+    }
   }
   rafId = requestAnimationFrame(frame);
 })();
@@ -11375,27 +11470,173 @@ const LAYOUT_CFG = {
 </div>
 
 <!-- ==================== [SECTION 6] モーダル・ポップアップ群 ==================== -->
-<!-- ★ プレイヤー名初期登録モーダル -->
-<div class="modal-overlay" id="nameSetupModal">
-  <div class="modal-card">
-    <h2>👤 プレイヤー名登録</h2>
-    <p class="modal-desc">のがみん ALCHEMY へようこそ！<br>機関に登録するあなたのお名前を入力してください。</p>
-    <div class="form-group" style="margin-bottom:14px;">
-      <label style="color:#ffe3a0; font-weight:bold;">お名前（全角8文字 / 半角16文字まで）</label>
-      <input type="text" id="initialPlayerNameInput" maxlength="16" placeholder="例：のみがん（全角8/半角16文字）" style="margin-top:4px;">
-      <small style="color:var(--muted); font-size:0.75rem;">※全角8文字（半角16文字）まで。ログインボーナスやフレンドリスト、課金履歴等に記録されます。</small>
+<!-- ★ リッチ版・新規錬成師ライセンス発行（プレイヤー名登録＆2段階確認）モーダル -->
+<div class="modal-overlay" id="nameSetupModal" style="z-index: 99992;">
+  <div class="modal-card" style="max-width: 470px; width: 95vw; border: 2px solid #82f3f0; background: radial-gradient(circle at 50% 0%, rgba(130, 243, 240, 0.16), transparent 55%), linear-gradient(155deg, #171236 0%, #09071a 100%); box-shadow: 0 0 46px rgba(130, 243, 240, 0.38), inset 0 0 22px rgba(255, 227, 77, 0.08); text-align: left;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+      <span style="padding:2px 9px; border-radius:999px; background:rgba(130,243,240,0.16); border:1px solid #82f3f0; color:#82f3f0; font-size:0.64rem; font-weight:900; letter-spacing:0.12em;">✦ ALCHEMIST LICENSE TERMINAL</span>
+      <span id="nameSetupStepPill" style="font-size:0.68rem; font-weight:900; color:#ffe34d;">STEP 1 / 2：登録情報入力</span>
     </div>
-    <div class="modal-actions">
-      <button type="button" class="btn-submit" id="submitInitialNameBtn">登録して始める ➔</button>
+
+    <!-- STEP 1：入力画面 -->
+    <div id="nameSetupStep1Pane">
+      <h2 style="margin:0 0 4px; font-size:1.15rem; color:#ffe3a0;">🪪 新規錬成師ライセンス発行</h2>
+      <p class="modal-desc" style="margin-bottom:10px; font-size:0.78rem; line-height:1.5;">
+        召喚機関へ登録するお名前と初期設定を選択してください。
+      </p>
+
+      <div class="form-group" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label style="color:#ffe3a0; font-weight:900; font-size:0.78rem; margin:0;">お名前（全角8文字 / 半角16文字まで）</label>
+          <span id="setupNameLenCounter" style="font-family:monospace; font-size:0.72rem; font-weight:900; color:#82f3f0;">0 / 16</span>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="text" id="initialPlayerNameInput" maxlength="16" placeholder="例：のみがん" style="flex:1; min-width:0; border-color:rgba(130,243,240,0.55); font-weight:900;">
+          <button type="button" id="randomSetupNameBtn" class="btn-cancel" style="padding:9px 11px; font-size:0.74rem; white-space:nowrap; border-color:#ffe34d; color:#ffe34d; flex-shrink:0;">🎲 提案</button>
+        </div>
+        <div id="setupNameValidationMsg" style="font-size:0.7rem; color:var(--muted); margin-top:4px; min-height:1.2em;">
+          ※ログボ・ランキング・フレンド一覧に表示されます
+        </div>
+      </div>
+
+      <!-- 🎨 初期プレートカラー選択 -->
+      <div style="background:rgba(0,0,0,0.34); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:8px 10px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:0.72rem; font-weight:900; color:#c6a4ff;">🎨 初期プレートカラー</span>
+          <div id="setupPreviewBadge" class="player-badge-group theme-lime" style="display:inline-flex; pointer-events:none; transform:scale(0.92); transform-origin:right center;">
+            <div class="level-circle-badge" style="--lv-pct:100%;"><small>Lv</small><strong>1</strong></div>
+            <span class="badge-pill-body"><span id="setupPreviewName" class="badge-name-label">みならい</span></span>
+          </div>
+        </div>
+        <div id="setupColorDotsRow" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" class="badge-color-dot active" data-theme="theme-lime" style="background:#a8ff78; width:24px; height:24px;" title="ライム"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-mint" style="background:#6ee7b7; width:24px; height:24px;" title="ミント"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-silver" style="background:#e2e8f0; width:24px; height:24px;" title="シルバー"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-blue" style="background:#60a5fa; width:24px; height:24px;" title="スカイブルー"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-emerald" style="background:#34d399; width:24px; height:24px;" title="エメラルド"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-pink" style="background:#ff8cc8; width:24px; height:24px;" title="サクラピンク"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-lavender" style="background:#d8b4fe; width:24px; height:24px;" title="ラベンダー"></button>
+          <button type="button" class="badge-color-dot" data-theme="theme-orange" style="background:#ff9933; width:24px; height:24px;" title="サンセット"></button>
+        </div>
+      </div>
+
+      <!-- 🔊 起動時サウンド音量プリセット -->
+      <div style="background:rgba(0,0,0,0.34); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:8px 10px; margin-bottom:12px;">
+        <div style="font-size:0.72rem; font-weight:900; color:#82f3f0; margin-bottom:5px;">🔊 起動サウンド設定（あとから変更可）</div>
+        <div id="setupAudioPresetGroup" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px;">
+          <button type="button" class="btn-cancel setup-vol-preset active" data-vol="100" style="padding:6px 4px; font-size:0.7rem; border-color:#82f3f0; background:rgba(130,243,240,0.2); color:#fff;">🔊 標準 100%</button>
+          <button type="button" class="btn-cancel setup-vol-preset" data-vol="45" style="padding:6px 4px; font-size:0.7rem;">🔉 控えめ 45%</button>
+          <button type="button" class="btn-cancel setup-vol-preset" data-vol="0" style="padding:6px 4px; font-size:0.7rem;">🔇 消音 0%</button>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-top:0;">
+        <button type="button" class="btn-submit" id="toConfirmInitialNameBtn" style="width:100%; padding:11px; font-size:0.88rem; background:linear-gradient(105deg, #82f3f0, #ffe34d); color:#090719;">確認画面へ進む ➔</button>
+      </div>
+      <div style="margin-top: 11px; padding-top: 9px; border-top: 1px dashed rgba(130, 243, 240, 0.35); text-align: center;">
+        <div style="font-size: 0.7rem; color: var(--cyan); margin-bottom: 5px;">以前遊んでいたデータ（クラウド保護）をお持ちの方はこちら</div>
+        <button type="button" class="btn-cancel" id="restoreFromSetupBtn" style="width: 100%; border-color: #82f3f0; color: #82f3f0; font-size: 0.76rem; padding: 7px 10px;">☁️ 入力した名前のセーブデータを復元する</button>
+      </div>
     </div>
-    <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(130, 243, 240, 0.35); text-align: center;">
-      <div style="font-size: 0.74rem; color: var(--cyan); margin-bottom: 6px;">以前遊んでいたデータ（クラウド保護）をお持ちの方はこちら</div>
-      <button type="button" class="btn-cancel" id="restoreFromSetupBtn" style="width: 100%; border-color: #82f3f0; color: #82f3f0; font-size: 0.8rem; padding: 8px 12px;">☁️ 入力した名前のセーブデータを復元する</button>
+
+    <!-- STEP 2：最終確認画面 -->
+    <div id="nameSetupStep2Pane" style="display:none;">
+      <h2 style="margin:0 0 6px; font-size:1.12rem; color:#ffe34d;">⚠️ 登録内容の最終確認</h2>
+      <div style="padding:12px; border-radius:12px; background:rgba(9,7,25,0.85); border:1.5px solid rgba(255,227,77,0.55); text-align:center; margin-bottom:10px;">
+        <div style="font-size:0.72rem; color:var(--muted); margin-bottom:6px;">以下の内容で召喚機関に登録します</div>
+        <div id="confirmPreviewBadge" class="player-badge-group theme-lime" style="display:inline-flex; pointer-events:none; margin-bottom:6px;">
+          <div class="level-circle-badge" style="--lv-pct:100%;"><small>Lv</small><strong>1</strong></div>
+          <span class="badge-pill-body"><span id="confirmPreviewName" class="badge-name-label">---</span></span>
+        </div>
+        <div style="font-size:0.95rem; font-weight:900; color:#fff; margin-top:4px;">
+          「<span id="confirmTargetNameStrong" style="color:#82f3f0;">---</span>」でよろしいですか？
+        </div>
+        <div style="font-size:0.68rem; color:var(--muted); margin-top:3px;">※名前の変更は1日1回（朝9時リセット）まで可能です</div>
+      </div>
+
+      <!-- ☁️ データ復元に関する重要通知（再表示） -->
+      <div style="padding:9px 11px; border-radius:10px; background:rgba(255,85,119,0.12); border:1.5px solid rgba(255,140,200,0.55); margin-bottom:12px; font-size:0.73rem; line-height:1.5; color:#f7f3ff;">
+        <div style="font-weight:900; color:#ff8cc8; margin-bottom:3px;">☁️ 以前遊んでいたデータの復元について</div>
+        同じ名前で過去にクラウド保護を行っていた場合、このまま新規登録すると<strong>別データとして上書きされる可能性</strong>があります。引き継ぐ場合は下の「クラウドデータを復元する」を押してください。
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:7px;">
+        <button type="button" class="btn-submit" id="submitInitialNameBtn" style="width:100%; padding:11px; font-size:0.88rem; background:linear-gradient(105deg, #a8ff78, #82f3f0); color:#090719;">✅ はい、この名前で登録する</button>
+        <div style="display:flex; gap:7px;">
+          <button type="button" class="btn-cancel" id="backToNameStep1Btn" style="flex:1; padding:8px; font-size:0.76rem;">✏️ 戻って修正</button>
+          <button type="button" class="btn-cancel" id="restoreFromConfirmBtn" style="flex:1.3; padding:8px; font-size:0.76rem; border-color:#82f3f0; color:#82f3f0;">☁️ クラウドデータを復元する</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- saveBackupModal は other.html へ移動済み -->
+<!-- 🎁 新規着任スターターギフトモーダル -->
+<div class="modal-overlay" id="starterGiftModal" style="z-index: 84;">
+  <div class="modal-card" style="max-width: 420px; text-align: center; border: 2px solid #ffe34d; background: radial-gradient(circle at 50% 0, rgba(255,227,77,0.22), transparent 60%), linear-gradient(155deg, #1b133d, #09071a);">
+    <div class="new-badge" style="background: linear-gradient(90deg, #ffe34d, #a8ff78); color: #090719;">🎁 WELCOME STARTER GIFT</div>
+    <h2 style="color: #ffe34d; font-size: 1.2rem; margin: 10px 0 6px;">召喚機関・新規着任支給品！</h2>
+    <p class="modal-desc" style="font-size: 0.82rem; color: #f7f3ff; line-height: 1.55; margin-bottom: 10px;">
+      新規錬成師の着任を祝し、特別支援物資を支給しました！
+    </p>
+    <div style="background: rgba(0,0,0,0.45); border: 1.5px dashed #ffe34d; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.86rem; font-weight: 900; color: #ffe3a0; line-height: 1.7;">
+      🍌 バナナ石 × 500個<br>
+      💎 限界突破の星屑 × 1個<br>
+      <span style="font-size: 0.74rem; color: #82f3f0;">＋ 本日1回無料錬成が解放されています！</span>
+    </div>
+    <button type="button" class="btn-submit" id="closeStarterGiftBtn" style="width: 100%; padding: 11px; background: linear-gradient(105deg, #ffe34d, #82f3f0); color: #090719;">受け取って錬成を始める！</button>
+  </div>
+</div>
+
+<!-- 🎊 長期離脱ユーザー復帰（カムバック）ボーナスモーダル -->
+<div class="modal-overlay" id="comebackBonusModal" style="z-index: 84;">
+  <div class="modal-card" style="max-width: 440px; text-align: center; border: 2px solid #82f3f0; background: radial-gradient(circle at 50% 0, rgba(130,243,240,0.24), transparent 60%), linear-gradient(155deg, #1b133d, #09071a); box-shadow: 0 0 50px rgba(130,243,240,0.45);">
+    <div class="new-badge" style="background: linear-gradient(90deg, #82f3f0, #ffe34d); color: #090719;">🎊 WELCOME BACK BONUS</div>
+    <h2 id="comebackBonusTitle" style="color: #ffe34d; font-size: 1.18rem; margin: 10px 0 4px;">おかえりなさい、錬成師さん！</h2>
+    <p id="comebackBonusDesc" class="modal-desc" style="font-size: 0.8rem; color: #f7f3ff; line-height: 1.55; margin-bottom: 10px;">
+      召喚機関はずっとあなたの帰還を待っていました！
+    </p>
+    <div id="comebackBonusRewardBox" style="background: rgba(0,0,0,0.48); border: 1.5px dashed #82f3f0; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.84rem; font-weight: 900; color: #ffe3a0; line-height: 1.75;"></div>
+    <button type="button" class="btn-submit" id="closeComebackBonusBtn" style="width: 100%; padding: 11px; background: linear-gradient(105deg, #82f3f0, #ffe34d); color: #090719;">🎁 復帰ボーナスを受け取る！</button>
+  </div>
+</div>
+
+<!-- 🎪 起動時・開催中イベント＆ピックアップ告知モーダル -->
+<div class="modal-overlay" id="eventAnnounceModal" style="z-index: 81;">
+  <div class="modal-card" style="max-width: 450px; text-align: left; border: 2px solid #ff8cc8; background: radial-gradient(circle at 50% 0, rgba(255,140,200,0.22), transparent 58%), linear-gradient(155deg, #1a1138, #090719);">
+    <div style="text-align: center; margin-bottom: 6px;">
+      <span class="new-badge" style="background: linear-gradient(90deg, #ff8cc8, #82f3f0); color: #090719;">🎪 EVENT &amp; PICKUP NOTICE</span>
+      <h2 style="color: #ffe3a0; font-size: 1.14rem; margin: 8px 0 2px;">本日の召喚機関イベント情報</h2>
+    </div>
+    <div id="eventAnnounceBody" style="display: flex; flex-direction: column; gap: 8px; max-height: 54dvh; overflow-y: auto; padding: 4px 2px; margin-bottom: 10px; font-size: 0.78rem; line-height: 1.55;"></div>
+    <label style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.75rem; color: var(--muted); margin-bottom: 10px; cursor: pointer; user-select: none;">
+      <input type="checkbox" id="suppressEventTodayCheckbox" style="width: 15px; height: 15px; accent-color: #82f3f0;">
+      <span>今日1日は表示しない（朝9時リセット）</span>
+    </label>
+    <button type="button" class="btn-submit" id="closeEventAnnounceBtn" style="width: 100%; padding: 10px; background: linear-gradient(105deg, #82f3f0, #ff8cc8); color: #090719;">確認して閉じる</button>
+  </div>
+</div>
+
+<!-- 🏅 複数称号まとめて獲得モーダル（1ページ5個ずつ表示・ページ切替） -->
+<div class="modal-overlay" id="batchTitleUnlockModal" style="z-index: 83;">
+  <div class="modal-card" style="max-width: 440px; text-align: center; border: 2px solid #ffe34d; background: radial-gradient(circle at 50% 0, rgba(255,227,77,0.22), transparent 58%), linear-gradient(155deg, #1b133d, #09071a);">
+    <div class="new-badge" style="background: linear-gradient(90deg, #ffe34d, #ff8cc8); color: #090719;">🏅 NEW TITLES UNLOCKED</div>
+    <h2 id="batchTitleHeader" style="color: #ffe34d; font-size: 1.15rem; margin: 10px 0 4px;">新しい称号を獲得しました！</h2>
+    <p id="batchTitleSub" class="modal-desc" style="font-size: 0.76rem; color: #e2dcf8; margin-bottom: 10px;">
+      条件を達成し、新たな称号が解放されました！
+    </p>
+    <div id="batchTitleListBox" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; text-align: left;"></div>
+    <div id="batchTitlePagerRow" style="display: none; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
+      <button type="button" class="btn-cancel" id="batchTitlePrevBtn" style="padding: 6px 12px; font-size: 0.74rem;">◀ 前の5件</button>
+      <span id="batchTitlePageLabel" style="font-size: 0.76rem; font-weight: 900; color: #82f3f0;">1 / 1 ページ</span>
+      <button type="button" class="btn-cancel" id="batchTitleNextBtn" style="padding: 6px 12px; font-size: 0.74rem;">次の5件 ▶</button>
+    </div>
+    <div class="modal-actions" style="gap: 8px;">
+      <button type="button" class="btn-submit" id="equipLatestBatchTitleBtn" style="flex: 1.2; padding: 10px 8px; font-size: 0.78rem; background: linear-gradient(105deg, #82f3f0, #a8ff78); color: #090719;">✨ 最新称号を装備して閉じる</button>
+      <button type="button" class="btn-cancel" id="closeBatchTitleModalBtn" style="flex: 0.8; padding: 10px 8px; font-size: 0.78rem;">閉じる</button>
+    </div>
+  </div>
+</div>
 
 <!-- ★ マイページ（コンパクト集約＆3タブ切り替え式 錬成師証モーダル） -->
 <div class="modal-overlay" id="myProfileModal">
@@ -24321,6 +24562,84 @@ window.playStoryUiSe = function(seType) {
       star.connect(stGain); stGain.connect(out);
       star.start(tStar); star.stop(tStar + 0.38);
     }
+  };
+
+  // 🎙️ レトロSFボコーダー風タイトルコール合成エンジン（Web Audio API 8バンドフォルマント変調）
+  window.playVocoderTitleCall = function(mode = 'boot') {
+    if (typeof bgmToggleCheckbox !== 'undefined' && bgmToggleCheckbox && !bgmToggleCheckbox.checked) return;
+    const scale = typeof window.getMasterVolumeScale === 'function' ? window.getMasterVolumeScale() : 1.0;
+    if (scale <= 0) return;
+    const ctx = typeof ensureSlotAudioCtx === 'function' ? ensureSlotAudioCtx() : null;
+    if (!ctx) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
+
+    const out = slotMasterComp || ctx.destination;
+    const now = ctx.currentTime + 0.04;
+    // 「NO - GA - MIN / AL - CHE - MY / SIX」7音節フォルマント（F1, F2, F3）
+    const syllables = mode === 'hot'
+      ? new Array(
+          { f1: 500, f2: 920,  f3: 2450, pitch: 146.83, dur: 0.14, gap: 0.02 },
+          { f1: 720, f2: 1240, f3: 2550, pitch: 164.81, dur: 0.14, gap: 0.02 },
+          { f1: 360, f2: 2150, f3: 2850, pitch: 196.00, dur: 0.22, gap: 0.06 },
+          { f1: 340, f2: 2280, f3: 2980, pitch: 220.00, dur: 0.32, gap: 0.00 }
+        )
+      : new Array(
+          { f1: 480, f2: 900,  f3: 2400, pitch: 130.81, dur: 0.18, gap: 0.03 },
+          { f1: 740, f2: 1220, f3: 2550, pitch: 146.83, dur: 0.18, gap: 0.03 },
+          { f1: 350, f2: 2180, f3: 2880, pitch: 164.81, dur: 0.24, gap: 0.08 },
+          { f1: 680, f2: 1180, f3: 2500, pitch: 164.81, dur: 0.15, gap: 0.02 },
+          { f1: 520, f2: 1850, f3: 2680, pitch: 196.00, dur: 0.15, gap: 0.02 },
+          { f1: 340, f2: 2240, f3: 2920, pitch: 220.00, dur: 0.18, gap: 0.06 },
+          { f1: 320, f2: 2350, f3: 3050, pitch: 261.63, dur: 0.38, gap: 0.00 }
+        );
+
+    let cursor = now;
+    syllables.forEach((syl, idx) => {
+      const t0 = cursor;
+      const t1 = t0 + syl.dur;
+      cursor = t1 + syl.gap;
+
+      const carrierSaw = ctx.createOscillator();
+      const carrierSub = ctx.createOscillator();
+      const vibLfo = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      carrierSaw.type = 'sawtooth';
+      carrierSub.type = 'square';
+      carrierSaw.frequency.setValueAtTime(syl.pitch, t0);
+      carrierSub.frequency.setValueAtTime(syl.pitch * 0.5, t0);
+      vibLfo.type = 'sine';
+      vibLfo.frequency.setValueAtTime(6.2, t0);
+      vibGain.gain.setValueAtTime(2.8, t0);
+      vibLfo.connect(vibGain);
+      vibGain.connect(carrierSaw.frequency);
+
+      const env = ctx.createGain();
+      const peak = (idx === syllables.length - 1 ? 0.34 : 0.28) * scale;
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(peak, t0 + 0.018);
+      env.gain.setValueAtTime(peak * 0.88, Math.max(t0 + 0.02, t1 - 0.04));
+      env.gain.exponentialRampToValueAtTime(0.0001, t1);
+
+      const bp1 = ctx.createBiquadFilter();
+      const bp2 = ctx.createBiquadFilter();
+      const bp3 = ctx.createBiquadFilter();
+      bp1.type = 'bandpass'; bp1.frequency.setValueAtTime(syl.f1, t0); bp1.Q.setValueAtTime(7.5, t0);
+      bp2.type = 'bandpass'; bp2.frequency.setValueAtTime(syl.f2, t0); bp2.Q.setValueAtTime(9.0, t0);
+      bp3.type = 'bandpass'; bp3.frequency.setValueAtTime(syl.f3, t0); bp3.Q.setValueAtTime(11.0, t0);
+
+      const g1 = ctx.createGain(); g1.gain.value = 1.25;
+      const g2 = ctx.createGain(); g2.gain.value = 0.95;
+      const g3 = ctx.createGain(); g3.gain.value = 0.65;
+
+      carrierSaw.connect(env);
+      carrierSub.connect(env);
+      env.connect(bp1); env.connect(bp2); env.connect(bp3);
+      bp1.connect(g1); bp2.connect(g2); bp3.connect(g3);
+      g1.connect(out); g2.connect(out); g3.connect(out);
+
+      carrierSaw.start(t0); carrierSub.start(t0); vibLfo.start(t0);
+      carrierSaw.stop(t1 + 0.02); carrierSub.stop(t1 + 0.02); vibLfo.stop(t1 + 0.02);
+    });
   };
 
   // 他BGMの帯域を奪わないよう、起動完了後のアイドル時に軽量3音のみ1本ずつ直列キャッシュ
@@ -38532,7 +38851,7 @@ window.isIosSafari = function() {
   return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
 };
 
-var saveData = window.saveData || null;
+saveData = window.saveData || {};
 const HAPTIC_PREF_KEY = 'nogamin_haptic_enabled_v1';
 window.isHapticEnabled = function() {
   try {
@@ -44911,6 +45230,7 @@ function sendOnlineHeartbeat() {
 
           if (res.latestUpdateSig) {
             const cleanSig = String(res.latestUpdateSig).trim();
+            try { localStorage.setItem('nogamin_last_seen_update_sig', cleanSig); } catch (e) {}
             if (initialUpdateSignature === null) {
               initialUpdateSignature = cleanSig;
             } else if (initialUpdateSignature !== cleanSig && !hasPromptedReload) {
@@ -45010,10 +45330,49 @@ window.enforceBannedPlayerScreen = function(reasonText = '利用規約違反', b
 
 setInterval(sendOnlineHeartbeat, 30000);
 
+let _preBootOnboardingCompleted = false;
+let _onPreBootOnboardingDone = null;
+
+window.runPreBootOnboardingIfNeeded = function(onDone) {
+  if (_preBootOnboardingCompleted || window._bootUpdateHold) {
+    if (typeof onDone === 'function') onDone();
+    return;
+  }
+  const unlockReactorGate = () => {
+    _preBootOnboardingCompleted = true;
+    if (typeof window.setBootIgnitionGate === 'function') window.setBootIgnitionGate(false);
+    if (typeof onDone === 'function') onDone();
+  };
+  const afterLegalAgreed = () => {
+    if (!saveData.playerName || saveData.playerName.trim() === '') {
+      _onPreBootOnboardingDone = unlockReactorGate;
+      if (typeof window.setBootIgnitionGate === 'function') {
+        window.setBootIgnitionGate(true, '新規錬成師ライセンス登録待機中...');
+      }
+      if (typeof window.openRichNameSetupModal === 'function') window.openRichNameSetupModal();
+      else nameSetupModal?.classList.add('open');
+    } else {
+      unlockReactorGate();
+    }
+  };
+
+  if (typeof window.checkLegalUpdateAndPrompt === 'function') {
+    const prompted = window.checkLegalUpdateAndPrompt(afterLegalAgreed);
+    if (prompted) {
+      if (typeof window.setBootIgnitionGate === 'function') {
+        window.setBootIgnitionGate(true, '利用規約の確認・同意待機中...');
+      }
+      return;
+    }
+  }
+  afterLegalAgreed();
+};
+
 function checkPlayerNameAndInit() {
   const proceedAfterLegal = () => {
     if (!saveData.playerName || saveData.playerName.trim() === '') {
-      nameSetupModal.classList.add('open');
+      if (typeof window.openRichNameSetupModal === 'function') window.openRichNameSetupModal();
+      else nameSetupModal.classList.add('open');
     } else {
       checkAndProcessLoginBonus(saveData.playerName);
       sendOnlineHeartbeat();
@@ -45036,6 +45395,15 @@ function checkPlayerNameAndInit() {
     }
   };
 
+  if (_preBootOnboardingCompleted) {
+    proceedAfterLegal();
+  } else if (typeof window.checkLegalUpdateAndPrompt === 'function') {
+    window.checkLegalUpdateAndPrompt(proceedAfterLegal);
+  } else {
+    proceedAfterLegal();
+  }
+}
+
 window.handleApkShortcutLaunch = function() {
   let target = '';
   try {
@@ -45053,13 +45421,6 @@ window.handleApkShortcutLaunch = function() {
   else if (target === 'story') document.getElementById('openMainStoryBannerBtn')?.click();
 };
 
-  if (typeof window.checkLegalUpdateAndPrompt === 'function') {
-    window.checkLegalUpdateAndPrompt(proceedAfterLegal);
-  } else {
-    proceedAfterLegal();
-  }
-}
-
 function getHalfWidthLength(str) {
   let len = 0;
   for (let i = 0; i < str.length; i++) {
@@ -45075,35 +45436,140 @@ function getHalfWidthLength(str) {
 }
 
 // ============================================================================
-// 【初回プレイヤー名登録の制御】
+// 【リッチ版・新規錬成師ライセンス発行（プレイヤー名登録＆2段階確認）制御】
 // ============================================================================
-if (submitInitialNameBtn) {
-  submitInitialNameBtn.addEventListener('click', () => {
-    if (submitInitialNameBtn.disabled) return;
-    const enteredName = initialPlayerNameInput.value.trim();
-    if (!enteredName) {
-      alert('プレイヤー名を入力してください！');
-      return;
-    }
-    if (getHalfWidthLength(enteredName) > 16) {
-      alert('プレイヤー名は全角8文字（半角16文字）以内で入力してください！');
-      return;
-    }
-    if (hasNgWord(enteredName)) {
-      alert('個人的に気にいらないワードが含まれているため使用できません。');
-      return;
-    }
-    submitInitialNameBtn.disabled = true;
-    saveData.playerName = enteredName;
-    persistSaveData();
-    nameSetupModal.classList.remove('open');
-    renderPlayerNameUI();
-    celebrate(`✦ ようこそ、${enteredName}さん！ ✦`);
+(function setupRichNameRegistrationFlow() {
+  const step1Pane = document.getElementById('nameSetupStep1Pane');
+  const step2Pane = document.getElementById('nameSetupStep2Pane');
+  const stepPill = document.getElementById('nameSetupStepPill');
+  const lenCounter = document.getElementById('setupNameLenCounter');
+  const validMsg = document.getElementById('setupNameValidationMsg');
+  const previewBadge = document.getElementById('setupPreviewBadge');
+  const previewName = document.getElementById('setupPreviewName');
+  const confirmBadge = document.getElementById('confirmPreviewBadge');
+  const confirmName = document.getElementById('confirmPreviewName');
+  const confirmStrong = document.getElementById('confirmTargetNameStrong');
+  const toConfirmBtn = document.getElementById('toConfirmInitialNameBtn');
+  const backStep1Btn = document.getElementById('backToNameStep1Btn');
+  const randomBtn = document.getElementById('randomSetupNameBtn');
+  let selectedSetupTheme = saveData.badgeTheme || 'theme-lime';
 
-    checkAndProcessLoginBonus(enteredName);
-    setTimeout(() => sendOnlineHeartbeat(), 2000);
+  const SAMPLE_NAMES = new Array(
+    'のんぷり', 'ばなな王', '虚無の民', '誤字の神', '錬成見習', '黄金バナナ', 'のがにすと', '奇跡の民'
+  );
+
+  function syncSetupStep1Preview() {
+    if (!initialPlayerNameInput) return;
+    const trimmed = initialPlayerNameInput.value.trim();
+    const hwLen = getHalfWidthLength(trimmed);
+    if (lenCounter) {
+      lenCounter.textContent = `${hwLen} / 16`;
+      lenCounter.style.color = hwLen > 16 ? '#ff5577' : '#82f3f0';
+    }
+    if (previewName) previewName.textContent = trimmed || 'みならい';
+    if (previewBadge) previewBadge.className = `player-badge-group ${selectedSetupTheme}`;
+
+    let errText = '';
+    if (hwLen > 16) errText = '⚠️ 全角8文字（半角16文字）を超えています！';
+    else if (trimmed && hasNgWord(trimmed)) errText = '⚠️ 使用できないワードが含まれています。';
+
+    if (validMsg) {
+      validMsg.textContent = errText || '※ログボ・ランキング・フレンド一覧に表示されます';
+      validMsg.style.color = errText ? '#ff7799' : 'var(--muted)';
+    }
+    if (toConfirmBtn) {
+      const canNext = Boolean(trimmed) && !errText;
+      toConfirmBtn.disabled = !canNext;
+      toConfirmBtn.style.opacity = canNext ? '1' : '0.45';
+    }
+  }
+
+  window.openRichNameSetupModal = function() {
+    if (!nameSetupModal) return;
+    if (step1Pane) step1Pane.style.display = 'block';
+    if (step2Pane) step2Pane.style.display = 'none';
+    if (stepPill) stepPill.textContent = 'STEP 1 / 2：登録情報入力';
+    syncSetupStep1Preview();
+    nameSetupModal.classList.add('open');
+  };
+
+  initialPlayerNameInput?.addEventListener('input', syncSetupStep1Preview);
+
+  randomBtn?.addEventListener('click', () => {
+    if (!initialPlayerNameInput) return;
+    const cur = initialPlayerNameInput.value.trim();
+    const pool = SAMPLE_NAMES.filter(n => n !== cur);
+    initialPlayerNameInput.value = pool.at(Math.floor(Math.random() * pool.length)) || 'のんぷり';
+    syncSetupStep1Preview();
   });
-}
+
+  document.querySelectorAll('#setupColorDotsRow .badge-color-dot').forEach(dot => {
+    dot.addEventListener('click', () => {
+      selectedSetupTheme = dot.dataset.theme || 'theme-lime';
+      document.querySelectorAll('#setupColorDotsRow .badge-color-dot').forEach(d => d.classList.toggle('active', d === dot));
+      syncSetupStep1Preview();
+    });
+  });
+
+  document.querySelectorAll('#setupAudioPresetGroup .setup-vol-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const vol = Number(btn.dataset.vol) || 0;
+      document.querySelectorAll('#setupAudioPresetGroup .setup-vol-preset').forEach(b => {
+        const active = (b === btn);
+        b.classList.toggle('active', active);
+        b.style.borderColor = active ? '#82f3f0' : '';
+        b.style.background = active ? 'rgba(130,243,240,0.2)' : '';
+        b.style.color = active ? '#fff' : '';
+      });
+      if (typeof setMasterVolumePercent === 'function') setMasterVolumePercent(vol);
+    });
+  });
+
+  toConfirmBtn?.addEventListener('click', () => {
+    const enteredName = initialPlayerNameInput ? initialPlayerNameInput.value.trim() : '';
+    if (!enteredName || getHalfWidthLength(enteredName) > 16 || hasNgWord(enteredName)) return;
+    if (confirmBadge) confirmBadge.className = `player-badge-group ${selectedSetupTheme}`;
+    if (confirmName) confirmName.textContent = enteredName;
+    if (confirmStrong) confirmStrong.textContent = enteredName;
+    if (step1Pane) step1Pane.style.display = 'none';
+    if (step2Pane) step2Pane.style.display = 'block';
+    if (stepPill) stepPill.textContent = 'STEP 2 / 2：最終確認';
+  });
+
+  backStep1Btn?.addEventListener('click', () => {
+    if (step2Pane) step2Pane.style.display = 'none';
+    if (step1Pane) step1Pane.style.display = 'block';
+    if (stepPill) stepPill.textContent = 'STEP 1 / 2：登録情報入力';
+  });
+
+  document.getElementById('restoreFromConfirmBtn')?.addEventListener('click', () => {
+    document.getElementById('restoreFromSetupBtn')?.click();
+  });
+
+  if (submitInitialNameBtn) {
+    submitInitialNameBtn.addEventListener('click', () => {
+      if (submitInitialNameBtn.disabled) return;
+      const enteredName = initialPlayerNameInput ? initialPlayerNameInput.value.trim() : '';
+      if (!enteredName || getHalfWidthLength(enteredName) > 16 || hasNgWord(enteredName)) return;
+      submitInitialNameBtn.disabled = true;
+      saveData.playerName = enteredName;
+      saveData.badgeTheme = selectedSetupTheme;
+      persistSaveData();
+      nameSetupModal?.classList.remove('open');
+      renderPlayerNameUI();
+      celebrate(`✦ ようこそ、${enteredName}さん！ ✦`);
+
+      if (typeof _onPreBootOnboardingDone === 'function') {
+        const doneCb = _onPreBootOnboardingDone;
+        _onPreBootOnboardingDone = null;
+        doneCb();
+      } else {
+        checkAndProcessLoginBonus(enteredName);
+        setTimeout(() => sendOnlineHeartbeat(), 2000);
+      }
+    });
+  }
+})();
 
 // ============================================================================
 // 【マイページ（錬成師証）制御】
@@ -46004,6 +46470,207 @@ window.enqueuePostBootTask = function(fn) {
     window._postBootNotificationQueue.push(fn);
   }
 };
+window._seqModalQueue = new Array();
+window._seqModalRunning = false;
+
+window.enqueueSequentialModal = function(openFn, modalId) {
+  if (typeof openFn !== 'function') return;
+  window._seqModalQueue.push({ openFn, modalId });
+  if (!window._seqModalRunning) {
+    window._drainSequentialModalQueue();
+  }
+};
+
+window._drainSequentialModalQueue = function() {
+  if (window._seqModalRunning) return;
+  if (!window._isIntroOverlayDismissed) return;
+  if (window._seqModalQueue.length === 0) return;
+
+  window._seqModalRunning = true;
+  const item = window._seqModalQueue.shift();
+  const targetEl = item.modalId ? document.getElementById(item.modalId) : null;
+
+  const advanceNext = () => {
+    window._seqModalRunning = false;
+    setTimeout(() => window._drainSequentialModalQueue(), 240);
+  };
+
+  try {
+    item.openFn();
+  } catch (e) {
+    advanceNext();
+    return;
+  }
+
+  if (!targetEl) {
+    setTimeout(advanceNext, 400);
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    if (!targetEl.classList.contains('open')) {
+      advanceNext();
+      return;
+    }
+    const obs = new MutationObserver(() => {
+      if (!targetEl.classList.contains('open')) {
+        obs.disconnect();
+        advanceNext();
+      }
+    });
+    obs.observe(targetEl, { attributes: true, attributeFilter: new Array('class') });
+  });
+};
+
+window.grantStarterWelcomeGiftIfNeeded = function() {
+  if (saveData.hasClaimedStarterGift) return;
+  if ((Number(saveData.total) || 0) > 0 || (saveData.unlocked && saveData.unlocked.length > 0)) {
+    saveData.hasClaimedStarterGift = true;
+    persistSaveData();
+    return;
+  }
+  saveData.hasClaimedStarterGift = true;
+  saveData.banana = (Number(saveData.banana) || 0) + 500;
+  saveData.charLbItems = Math.max(0, Math.floor(Number(saveData.charLbItems) || 0)) + 1;
+  persistSaveData();
+  renderWallet();
+
+  window.enqueueSequentialModal(() => {
+    const m = document.getElementById('starterGiftModal');
+    const cBtn = document.getElementById('closeStarterGiftBtn');
+    if (!m) return;
+    m.classList.add('open');
+    if (cBtn) {
+      cBtn.onclick = () => {
+        m.classList.remove('open');
+        celebrate('🎁 新規着任支給品を受け取りました！本日1回無料錬成をお試しください！', 4000);
+      };
+    }
+  }, 'starterGiftModal');
+};
+
+window.checkAndGrantComebackBonus = function() {
+  const pName = (saveData.playerName || '').trim();
+  if (!pName) return;
+
+  const todayStr = getTodayJstStr();
+  const prevDateStr = String(saveData.lastActiveDateJst || saveData.lastLoginBonusDate || '').trim();
+  saveData.lastActiveDateJst = todayStr;
+  persistSaveData();
+
+  if (!prevDateStr || prevDateStr === todayStr) return;
+  if (saveData.lastComebackClaimDate === todayStr) return;
+
+  const todayMs = Date.parse(todayStr + 'T00:00:00Z');
+  const prevMs = Date.parse(prevDateStr + 'T00:00:00Z');
+  if (isNaN(todayMs) || isNaN(prevMs)) return;
+
+  const awayDays = Math.floor((todayMs - prevMs) / 86400000);
+  if (awayDays < 14) return;
+
+  saveData.lastComebackClaimDate = todayStr;
+  const isSuperLong = awayDays >= 30;
+  const addStone = isSuperLong ? 8778773 : 877877;
+  const addStardust = isSuperLong ? 5 : 2;
+  const addOrb = isSuperLong ? 1 : 0;
+  const buffRolls = isSuperLong ? 30 : 15;
+  const buffMult = isSuperLong ? 2.5 : 2.0;
+
+  saveData.banana = (Number(saveData.banana) || 0) + addStone;
+  saveData.charLbItems = Math.max(0, Math.floor(Number(saveData.charLbItems) || 0)) + addStardust;
+  if (addOrb > 0) {
+    saveData.reincarnateItems = Math.max(0, Math.floor(Number(saveData.reincarnateItems) || 0)) + addOrb;
+  }
+  saveData.buffTimers.push(
+    { id: 'comeback_rate', type: 'rateUp',  value: buffMult, durationType: 'rolls', remaining: buffRolls },
+    { id: 'comeback_pt',   type: 'ptBoost', value: buffMult, durationType: 'rolls', remaining: buffRolls }
+  );
+  recalculateBuffs();
+  persistSaveData();
+  renderWallet();
+
+  window.enqueueSequentialModal(() => {
+    const m = document.getElementById('comebackBonusModal');
+    const titleEl = document.getElementById('comebackBonusTitle');
+    const descEl = document.getElementById('comebackBonusDesc');
+    const boxEl = document.getElementById('comebackBonusRewardBox');
+    const closeBtn = document.getElementById('closeComebackBonusBtn');
+    if (!m || !boxEl) return;
+
+    if (titleEl) titleEl.textContent = `おかえりなさい、${pName}さん！`;
+    if (descEl) {
+      descEl.innerHTML = `<strong style="color:#82f3f0;">${awayDays}日ぶり</strong>の帰還を祝し、召喚機関から特別復帰支援物資を支給しました！`;
+    }
+    const orbLine = addOrb > 0 ? `<br>🌌 次元転生の宝玉 × ${addOrb}個` : '';
+    boxEl.innerHTML =
+      `🍌 バナナ石 × ${addStone.toLocaleString()}個<br>` +
+      `💎 限界突破の星屑 × ${addStardust}個${orbLine}<br>` +
+      `<span style="color:#a8ff78;">✨ 復帰応援バフ：${buffRolls}回間 SSR以上確率 &amp; BPT ×${buffMult}倍！</span>`;
+
+    m.classList.add('open');
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        m.classList.remove('open');
+        if (typeof playGlueSynthSound === 'function') playGlueSynthSound('fanfare');
+        celebrate(`🎊 おかえりなさい！復帰ボーナス（バナナ石 +${addStone.toLocaleString()}個）を受け取りました！`, 4500);
+      };
+    }
+  }, 'comebackBonusModal');
+};
+
+window.enqueueDailyEventAnnouncement = function() {
+  const todayStr = getTodayJstStr();
+  try {
+    if (localStorage.getItem('nogamin_suppress_event_date') === todayStr) return;
+  } catch (e) {}
+
+  window.enqueueSequentialModal(() => {
+    const m = document.getElementById('eventAnnounceModal');
+    const bodyEl = document.getElementById('eventAnnounceBody');
+    const closeBtn = document.getElementById('closeEventAnnounceBtn');
+    const chk = document.getElementById('suppressEventTodayCheckbox');
+    if (!m || !bodyEl) return;
+
+    const puChars = Array.isArray(SPECIAL_NAMES) ? SPECIAL_NAMES.filter(sp => getCharacterPickupInfo(sp).isPickup) : new Array();
+    const puHtml = puChars.length > 0
+      ? puChars.map(sp => {
+          const info = getCharacterPickupInfo(sp);
+          return `<div>🔥 <strong style="color:#ffe34d;">[${sp.rankText}] ${sp.label}</strong>（確率 <strong style="color:#ff8cc8;">×${info.mult}倍</strong>）</div>`;
+        }).join('')
+      : '<div style="color:var(--muted);">現在は通常確率で開催中です</div>';
+
+    const whimsy = typeof window.getTodayWhimsyBoost === 'function' ? window.getTodayWhimsyBoost() : null;
+    const whimsyHtml = whimsy
+      ? `<div>${whimsy.icon} <strong style="color:#a8ff78;">${whimsy.name}</strong>：${whimsy.desc}</div>`
+      : '';
+
+    bodyEl.innerHTML = `
+      <div style="background:rgba(255,227,77,0.1); border:1px solid rgba(255,227,77,0.45); border-radius:10px; padding:8px 10px;">
+        <div style="font-weight:900; color:#ffe34d; margin-bottom:3px;">✨ 開催中ピックアップ錬成</div>
+        ${puHtml}
+      </div>
+      <div style="background:rgba(130,243,240,0.1); border:1px solid rgba(130,243,240,0.45); border-radius:10px; padding:8px 10px;">
+        <div style="font-weight:900; color:#82f3f0; margin-bottom:3px;">🎲 本日の気まぐれブースト</div>
+        ${whimsyHtml}
+      </div>
+      <div style="background:rgba(255,140,200,0.1); border:1px solid rgba(255,140,200,0.45); border-radius:10px; padding:8px 10px;">
+        <div style="font-weight:900; color:#ff8cc8; margin-bottom:2px;">🐉 曜日レイド ＆ ギルド争奪戦</div>
+        <div>毎日属性が切り替わる共有レイドやギルド祭壇バフを活用しよう！</div>
+      </div>
+    `;
+    if (chk) chk.checked = false;
+    m.classList.add('open');
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        if (chk && chk.checked) {
+          try { localStorage.setItem('nogamin_suppress_event_date', todayStr); } catch (e) {}
+        }
+        m.classList.remove('open');
+      };
+    }
+  }, 'eventAnnounceModal');
+};
+
 window.flushPostBootNotificationQueue = function() {
   if (window._isIntroOverlayDismissed) return;
   window._isIntroOverlayDismissed = true;
@@ -46011,6 +46678,7 @@ window.flushPostBootNotificationQueue = function() {
     const task = window._postBootNotificationQueue.shift();
     try { if (typeof task === 'function') task(); } catch (e) {}
   }
+  window._drainSequentialModalQueue();
 };
 
 (function watchIntroOverlayDismissed() {
@@ -46339,25 +47007,41 @@ function startBootMasterLoad() {
       const pendingBootDistributions = data.distributions || [];
       window.enqueuePostBootTask(() => processAdminDistributions(pendingBootDistributions));
 
- // ▼ 【修正版】.at(0) を使って配列の1番目（シートの2行目）を確実に取得する
+    let hasBootUpdateToPrompt = false;
     if (data.updateHistory && data.updateHistory.length > 0) {
       const latestItem = data.updateHistory.at(0);
       if (latestItem && latestItem.version) {
         const latestVer = latestItem.version;
-        // 1. ヘッダー左上の文字を書き換え
         const verEl = document.getElementById('appVersionText');
         if (verEl) {
           verEl.textContent = `NA ${latestVer} / PKRS.LAB`;
         }
-        // 2. ブラウザのタブタイトルも書き換え
         document.title = `のがみん ALCHEMY ${latestVer} — のがみん召喚機関`;
+        window._latestPatchNoteSummary = `【${latestVer}】(${latestItem.date || ''})\n${latestItem.content || ''}`;
       }
 
+      const dStr = String(latestItem.date || '').trim();
+      const vStr = String(latestItem.version || '').trim();
+      const cStr = String(latestItem.content || '').slice(0, 10).trim();
+      const computedSig = `${dStr}_${vStr}_${cStr}`;
       if (initialUpdateSignature === null) {
-        const dStr = String(latestItem.date || '').trim();
-        const vStr = String(latestItem.version || '').trim();
-        const cStr = String(latestItem.content || '').slice(0, 10).trim();
-        initialUpdateSignature = `${dStr}_${vStr}_${cStr}`;
+        initialUpdateSignature = computedSig;
+      }
+      let prevSeenSig = '';
+      try { prevSeenSig = localStorage.getItem('nogamin_last_seen_update_sig') || ''; } catch (e) {}
+      try { localStorage.setItem('nogamin_last_seen_update_sig', computedSig); } catch (e) {}
+
+      if (prevSeenSig && prevSeenSig !== computedSig && !hasPromptedReload) {
+        hasBootUpdateToPrompt = true;
+        hasPromptedReload = true;
+        const logBox = document.getElementById('forceReloadChangelogBox');
+        if (logBox) {
+          const ver = latestItem.version ? `[${latestItem.version}] ` : '';
+          const dt = latestItem.date ? `(${latestItem.date})` : '';
+          const body = String(latestItem.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+          logBox.innerHTML = `<div style="color:#ffe34d; font-weight:900; margin-bottom:3px;">📜 最新アップデート内容 ${ver}${dt}</div><div>${body}</div>`;
+          logBox.style.display = 'block';
+        }
       }
     }
 
@@ -46379,16 +47063,35 @@ function startBootMasterLoad() {
         : '運命の歯車は、まだ静かに眠っています。';
 
       if (typeof window.applyGameTermsToDom === 'function') window.applyGameTermsToDom();
-      // ★ 起動画面が完全に閉じた後に、名前登録・ログボ・フレンド贈呈・コンプリート通知を実行
       window.enqueuePostBootTask(() => {
+        window.grantStarterWelcomeGiftIfNeeded();
         checkPlayerNameAndInit();
+        window.checkAndGrantComebackBonus();
+        window.enqueueDailyEventAnnouncement();
         checkDexCompletion();
       });
-      // 💡 ここに「初期化時の無料錬成ボタン見た目更新」を追加！
       updateFreeRollButtonUI();
 
-          // ★ ローディング画面を100%にして滑らかに閉じる
-          if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
+      if (hasBootUpdateToPrompt) {
+        clearInterval(bootTimer);
+        clearTimeout(bootTimeoutWatchdog);
+        if (typeof window.enterBootUpdateStandby === 'function') window.enterBootUpdateStandby();
+        document.getElementById('forceReloadModal')?.classList.add('open');
+        return;
+      }
+
+      const startBootReleaseAfterOnboarding = () => {
+        if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
+      };
+      const introEl = document.getElementById('introStage');
+      if (introEl && !introEl.classList.contains('hidden')) {
+        window._onIntroStageFinished = () => {
+          window._onIntroStageFinished = null;
+          window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
+        };
+      } else {
+        window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
+      }
         } catch (initErr) {
           console.error('初期化処理エラー:', initErr);
           failAlchemyBootLoader(initErr);
@@ -63546,7 +64249,7 @@ window.EQUIP_MASTER_LIST = [];
 </style>
 
 <!-- ==================== 規約・ポリシー・免責モーダル ==================== -->
-<div class="modal-overlay" id="legalDocsModal" style="z-index: 90;">
+<div class="modal-overlay" id="legalDocsModal" style="z-index: 99993;">
   <div class="modal-card legal-modal-card">
     <div id="legalUpdateNoticeBanner" style="display:none; background:linear-gradient(90deg, rgba(255,42,85,0.28), rgba(255,227,77,0.25)); border:1.5px solid #ffe34d; border-radius:10px; padding:6px 10px; margin-bottom:8px; font-size:0.76rem; font-weight:900; color:#ffe34d; text-align:center;">
       📢 利用規約・プライバシーポリシーが改定されました。内容をご確認の上「同意して閉じる」を押してください。
@@ -63571,6 +64274,7 @@ window.EQUIP_MASTER_LIST = [];
           <li>アプリ内に登場する「バナナ石」「BPT」「ショップ購入」「借金」「貯金」「ウシバナ金融」などの名称・表現はすべて物語およびゲーム演出上の架空の設定であり、<strong>実際の金銭の請求・決済・換金・貸金業等とは一切関係ありません。</strong></li>
           <li>本サービス内のキャラクター・装備・アイテム・素材・レート・称号その他一切のデータはゲーム内でのみ利用可能な架空の電子データであり、いかなる財産的価値・著作権・所有権もプレイヤーに付与されるものではありません。アカウント・データの売買、譲渡、貸与、換金行為（RMT）は固く禁止します。</li>
           <li>錬成（ガチャ）の提供割合・天井回数・各種バトル計算式は理論上の設定値であり、特定のキャラクターの獲得や勝敗を保証するものではありません。また、ゲームバランス調整やイベント実施に伴い予告なく変更される場合があります。</li>
+          <li>ログインボーナス、新規着任支給品、長期離脱復帰（カムバック）ボーナス、任務報酬その他無償で付与される各種特典・アイテムの支給条件および内容は、運営判断により予告なく変更または終了する場合があります。</li>
         </ul>
 
         <h4>第2条（禁止事項）</h4>
@@ -63612,12 +64316,13 @@ window.EQUIP_MASTER_LIST = [];
           <li>「強制のがフレ」におけるお気に入り・絶縁（ブロック）設定状況</li>
           <li>クラウドセーブ保護機能により保存されるセーブデータおよびバトル中断復帰用の一時データ</li>
           <li>「簡易全チャ」、リアルタイム対人戦のエモートおよびお問い合わせフォームから送信された内容</li>
+          <li>ご利用中のクライアント種別・プレイ環境情報（ブラウザ版・PWA版・Androidアプリ版の判別およびアプリバージョン情報）</li>
         </ul>
-        <p>※プレイヤーのGoogleアカウントのメールアドレス、パスワード等の機微な個人情報は<strong>一切取得・保存いたしません。</strong>また、アイコンアップロード時にはブラウザ上で画像再描画処理を行うため、元の画像ファイルに含まれる撮影位置情報（Exifメタデータ）等は自動的に除去されます。</p>
+        <p>※プレイヤーのGoogleアカウントのメールアドレス、パスワード、連絡先、端末内の他のファイル等の機微な個人情報は<strong>一切取得・保存いたしません。</strong>また、アイコンアップロード時にはブラウザ上で画像再描画処理を行うため、元の画像ファイルに含まれる撮影位置情報（Exifメタデータ）等は自動的に除去されます。</p>
 
         <h4>2. 情報の保存方法と外部サービスの利用</h4>
         <ul>
-          <li>錬成履歴、所持アイテム、設定等のセーブデータは、プレイヤー自身の端末ブラウザ（<code>localStorage</code>）およびクラウド保護機能を通じて記録されます。</li>
+          <li>錬成履歴、所持アイテム、マスタデータの高速化キャッシュ、設定等のデータは、プレイヤー自身の端末ブラウザ（<code>localStorage</code>・アプリ内ストレージ）およびクラウド保護機能を通じて記録されます。なお、Androidアプリ版におけるピクチャー・イン・ピクチャー（ミニ画面）表示やローカル通知機能は端末内のみで完結し、外部へ通知履歴や画面映像を送信することはありません。</li>
           <li>フレンド一覧、ランキング、ログインボーナス、レイド進行状況、ギルド戦況、リアルタイム対人戦のシーズン戦績（直近4シーズン分）、クラウドセーブ保護およびお問い合わせ記録は、Google LLCが提供するGoogle Apps ScriptおよびGoogleスプレッドシート（米国等のGoogleサーバーを含む）上に保存され、同社のプライバシーポリシーに基づき管理されます。</li>
           <li>「簡易全チャ」の投稿データはサーバー上のキャッシュおよびスクリプトプロパティ（<code>CacheService</code> / <code>PropertiesService</code>）に最大7日間（各枠最新50件まで）保持され、期間経過後に自動削除されます。また、神引き速報データおよびリアルタイム対人戦の進行中ルーム状態は一時メモリキャッシュに短時間保持されます。</li>
         </ul>
@@ -63646,7 +64351,7 @@ window.EQUIP_MASTER_LIST = [];
         <h4>2. 演出表現および健康上の注意喚起</h4>
         <ul>
           <li>本サービス内の「借金」「養分」「ドブに流した時間」「絶縁状（公開ブロック）」等の文言・機能、ならびにストーリー演出等に含まれる<strong>システムエラー・ブラウザ応答停止・強制再起動を模した画面や警報音は、すべて物語上のフィクション演出（フェイク演出）</strong>であり、実際の端末故障・データ破損・不正アクセス等を示すものではありません。</li>
-          <li>錬成・ストーリー・バトル・フィッシング・サウンドルームの演出には、<strong>強い光の点滅（フラッシュ）・画面の激しい振動・グリッチ表現・警報音・雷鳴・重低音・高音域倍音および立体音響（HRTF）</strong>が含まれます。光過敏性発作や聴覚・視覚疲労を防ぐため、ヘッドホン・イヤホン使用時は特に過大音量に注意し、適切な音量・明るい場所でご利用ください。体調に異変を感じた場合は直ちにご利用を中止してください。（画面内の「軽量モード」や音量スライダーで演出・音量を抑えることができます）</li>
+          <li>錬成・ストーリー・バトル・フィッシング・サウンドルームの演出には、<strong>強い光の点滅（フラッシュ）・画面の激しい振動・端末のバイブレーション（振動）演出・グリッチ表現・警報音・雷鳴・重低音・高音域倍音および立体音響（HRTF）</strong>が含まれます。光過敏性発作や聴覚・視覚疲労を防ぐため、ヘッドホン・イヤホン使用時は特に過大音量に注意し、適切な音量・明るい場所でご利用ください。体調に異変を感じた場合は直ちにご利用を中止してください。（「⚙️ 環境・サウンド設定」内のバイブレーションOFF・演出軽量化モード・シェイク軽減・音量スライダーで抑えることができます）</li>
           <li>サウンドルームの「TAPE LOAD（端末内ファイル読み込み）」で選択された音声・動画ファイルはプレイヤー自身の端末ブラウザ内（ローカルメモリおよびディスクストリーム）のみで処理され、当機関のサーバーへ送信・保存・公開されることは一切ありません。また、大容量・長尺ファイル（ハイレゾWAV・動画ファイル等）、HLSライブストリーム、または外部動画・配信サイト埋め込みプレーヤーの読み込み・表示に伴う端末のメモリ消費・通信量・ブラウザ制限・再生遅延・外部サーバーの可用性および外部リンク先の安全性・権利関係について、管理者は一切の責任を負いません。</li>
           <li>フィッシング機能等における3Dシェーダー描画（WebGPU / WebGL）や高フレームレート演出は端末のGPU・バッテリーを消費する場合があります。端末の発熱や動作の重さを感じた場合は「軽量モード」の有効化またはブラウザの終了を行ってください。なお、フィッシングの気象連動は公開気象データまたは端末内設定のみを参照し、プレイヤーの精密なGPS位置情報をサーバーへ送信・保存することはありません。</li>
         </ul>
@@ -63669,7 +64374,7 @@ window.EQUIP_MASTER_LIST = [];
     </div>
 
     <div id="legalLastUpdatedText" style="margin-top:6px; text-align:right; font-size:0.68rem; color:var(--muted); flex-shrink:0;">
-      最終改定日：2026年12月16日
+      最終改定日：2026年12月18日
     </div>
 
     <label class="legal-agree-check-box" id="legalAgreeCheckWrap" for="legalAgreeCheckbox">
@@ -63885,6 +64590,110 @@ window.EQUIP_MASTER_LIST = [];
     line-height: 1.65;
     color: #e2dcf8;
   }
+  .help-quick-box {
+    background: linear-gradient(135deg, rgba(130, 243, 240, 0.12), rgba(255, 227, 77, 0.1));
+    border: 1px solid rgba(130, 243, 240, 0.45);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    text-align: left;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: #eef0ff;
+  }
+  .help-search-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .help-search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(130, 243, 240, 0.45);
+    background: #090719;
+    color: #fff;
+    font-size: 0.78rem;
+  }
+  .help-cat-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .help-cat-btn {
+    padding: 5px 2px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 12, 38, 0.85);
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .help-cat-btn.active {
+    background: linear-gradient(105deg, #82f3f0, #ffe34d);
+    color: #090719;
+    border-color: #fff;
+  }
+  .help-tip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .help-tip-item {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .help-tip-item strong {
+    color: #ffe34d;
+  }
+  .help-nav-mini-btn {
+    border: 1px solid rgba(255, 227, 77, 0.55);
+    background: rgba(255, 227, 77, 0.14);
+    color: #ffe34d;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    .help-modal-card {
+      max-width: min(820px, 96vw) !important;
+      width: min(820px, 96vw) !important;
+      max-height: calc(100dvh - 8px) !important;
+      padding: 8px 12px !important;
+    }
+    .help-quick-box {
+      padding: 4px 8px;
+      margin-bottom: 5px;
+      font-size: 0.65rem;
+    }
+    .help-menu-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+      max-height: 50dvh !important;
+    }
+    .help-menu-card-btn {
+      padding: 6px 8px !important;
+    }
+    .help-menu-title {
+      font-size: 0.74rem !important;
+    }
+    .help-menu-sub {
+      font-size: 0.62rem !important;
+    }
+    .help-detail-scroll {
+      max-height: 62dvh !important;
+    }
+  }
 
   /* ==================== 直感型・24属性カラーバッジ ==================== */
   .h-attr-chip {
@@ -64013,28 +64822,42 @@ window.EQUIP_MASTER_LIST = [];
 
     <!-- ==================== 【画面1】目次一覧ビュー ==================== -->
     <div id="helpIndexView">
-      <h2 style="color: #82f3f0; margin-bottom: 4px;"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-book"/></svg> 召喚機関・遊び方＆属性ガイド</h2>
+      <h2 style="color: #82f3f0; margin-bottom: 6px;"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-book"/></svg> 召喚機関・遊び方＆属性ガイド</h2>
 
-      <p class="modal-desc" style="margin-bottom: 12px; font-size: 0.76rem;">知りたい項目をタップすると詳細ページに切り替わります。</p>
+      <div class="help-quick-box">
+        <div style="font-weight:900; color:#ffe34d; margin-bottom:2px;">🔰 初心者3ステップ早わかり</div>
+        <div>① <strong>毎日朝9時リセット</strong>の1回無料錬成＆ログボを受け取る → ② 獲得キャラを<strong>錬成師証</strong>から「メイン相棒・サブ1/2」に編成 → ③ <strong>ストーリー・釣り・レイド</strong>で石と欠片を集める！</div>
+      </div>
 
-      <div class="help-menu-grid">
-        <button type="button" class="help-menu-card-btn" data-help-page="basic">
+      <div class="help-search-row">
+        <input type="text" id="helpKeywordSearchInput" class="help-search-input" placeholder="🔍 キーワード検索（例：天井、凸、ギミック、釣り、PiP、カムバック）">
+      </div>
+
+      <div class="help-cat-tabs" id="helpCatTabs">
+        <button type="button" class="help-cat-btn active" data-hcat="all">すべて</button>
+        <button type="button" class="help-cat-btn" data-hcat="core">🎰 基本・育成</button>
+        <button type="button" class="help-cat-btn" data-hcat="battle">⚔️ バトル・対人</button>
+        <button type="button" class="help-cat-btn" data-hcat="life">🎣 物語・生活</button>
+      </div>
+
+      <div class="help-menu-grid" id="helpMenuGrid">
+        <button type="button" class="help-menu-card-btn" data-help-page="basic" data-hcat="core">
           <div>
-            <div class="help-menu-title">🎰 1. 基本の遊び方（錬成・ショップ・天井）</div>
-            <div class="help-menu-sub">1日1回無料錬成・BPT交換所・200連天井ルール</div>
+            <div class="help-menu-title">🎰 1. 基本の遊び方・ボーナス・天井</div>
+            <div class="help-menu-sub">1日1回無料錬成・新規＆カムバック報酬・200連天井・BPT交換所</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="rarity">
+        <button type="button" class="help-menu-card-btn" data-help-page="rarity" data-hcat="core">
           <div>
             <div class="help-menu-title">💎 2. レアリティ階層と演出ランク</div>
-            <div class="help-menu-sub">SR〜最高峰ASTRALVALKYRIERまでの全14階層と補正値</div>
+            <div class="help-menu-sub">SR〜最高峰ASTRALVALKYRIERまでの全14階層と能力補正</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="attr" style="border-color: rgba(255, 227, 77, 0.55);">
+        <button type="button" class="help-menu-card-btn" data-help-page="attr" data-hcat="battle" style="border-color: rgba(255, 227, 77, 0.55);">
           <div>
             <div class="help-menu-title">🔮 3. 全25属性の相性相関表（1タップ検索つき）</div>
             <div class="help-menu-sub">極限「全」＋基本5属性＋特殊19属性の有利・不利相関</div>
@@ -64042,23 +64865,23 @@ window.EQUIP_MASTER_LIST = [];
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="ability" style="border-color: rgba(255, 140, 200, 0.55);">
+        <button type="button" class="help-menu-card-btn" data-help-page="ability" data-hcat="core" style="border-color: rgba(255, 140, 200, 0.55);">
           <div>
             <div class="help-menu-title">✨ 4. キャラ専用アビリティ一覧（全26種）</div>
-            <div class="help-menu-sub">レア度に応じて効果が最大3倍に伸びるパッシブ能力</div>
+            <div class="help-menu-sub">レア度＆限界突破に応じて効果が伸びるパッシブ能力</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="battle">
+        <button type="button" class="help-menu-card-btn" data-help-page="battle" data-hcat="battle">
           <div>
             <div class="help-menu-title">⚔️ 5. アリーナ模擬戦 ＆ 共有レイドバトル</div>
-            <div class="help-menu-sub">メイン1＋サブ2編成・属性共鳴・レイドLv成長＆報酬</div>
+            <div class="help-menu-sub">3体編成・キャラ5凸覚醒・属性共鳴・土日全ボスレイド</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="realtime" style="border-color: rgba(130, 243, 240, 0.7);">
+        <button type="button" class="help-menu-card-btn" data-help-page="realtime" data-hcat="battle" style="border-color: rgba(130, 243, 240, 0.7);">
           <div>
             <div class="help-menu-title">⚡ 6. リアルタイム対人戦（決闘場・観戦・レート）</div>
             <div class="help-menu-sub">無差別級＆ステータス均等級・フェイント読み合い・週間レート報酬</div>
@@ -64066,23 +64889,23 @@ window.EQUIP_MASTER_LIST = [];
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="ranking">
+        <button type="button" class="help-menu-card-btn" data-help-page="ranking" data-hcat="core">
           <div>
-            <div class="help-menu-title">🏆 7. ランキング上位特典 ＆ 週1報酬</div>
-            <div class="help-menu-sub">全12部門の1〜3位入賞バフと毎週月曜9時リセット報酬</div>
+            <div class="help-menu-title">🏆 7. ランキング上位特典・週1報酬 ＆ 任務ボード</div>
+            <div class="help-menu-sub">全13部門の1〜3位入賞バフ・毎週月曜9時報酬・欠片任務</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="guild" style="border-color: rgba(212, 175, 55, 0.65);">
+        <button type="button" class="help-menu-card-btn" data-help-page="guild" data-hcat="battle" style="border-color: rgba(212, 175, 55, 0.65);">
           <div>
             <div class="help-menu-title">🏰 8. 二大陣営ギルド大戦 ＆ 3スロット装備</div>
-            <div class="help-menu-sub">週間陣営バトル・ギルドチケット・装備5凸＆属性リンク</div>
+            <div class="help-menu-sub">週間陣営バトル・陣営祭壇奉納・装備5凸＆属性リンク</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="conquest" style="border-color: rgba(255, 77, 166, 0.7);">
+        <button type="button" class="help-menu-card-btn" data-help-page="conquest" data-hcat="battle" style="border-color: rgba(255, 77, 166, 0.7);">
           <div>
             <div class="help-menu-title">🔥 9. のがみん争奪戦（3拠点攻防 ＆ 毎日バフ）</div>
             <div class="help-menu-sub">6日間攻防＋日曜休戦・1日2回出撃・防衛AI配置・週間MVP</div>
@@ -64090,7 +64913,7 @@ window.EQUIP_MASTER_LIST = [];
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="tactics" style="border-color: rgba(168, 255, 120, 0.6);">
+        <button type="button" class="help-menu-card-btn" data-help-page="tactics" data-hcat="battle" style="border-color: rgba(168, 255, 120, 0.6);">
           <div>
             <div class="help-menu-title">🎯 10. バトル6ボタン戦術 ＆ 専用奥義カットイン</div>
             <div class="help-menu-sub">コンビ連撃・隠れる不意打ち・装備スキル・全7種専用カットイン</div>
@@ -64098,31 +64921,31 @@ window.EQUIP_MASTER_LIST = [];
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="license" style="border-color: rgba(192, 132, 252, 0.6);">
+        <button type="button" class="help-menu-card-btn" data-help-page="license" data-hcat="core" style="border-color: rgba(192, 132, 252, 0.6);">
           <div>
             <div class="help-menu-title" data-term="profileName" data-term-prefix="🪪 11. " data-term-suffix="・称号 ＆ セーブ保護">🪪 11. 錬成師証・称号 ＆ セーブ保護</div>
-            <div class="help-menu-sub">5段階カード進化・全70種以上称号コレクション・クラウド自動保護</div>
+            <div class="help-menu-sub">5段階カード進化・次元転生☆x10・称号まとめ獲得・クラウド保護</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="arcade" style="border-color: rgba(255, 227, 77, 0.65);">
+        <button type="button" class="help-menu-card-btn" data-help-page="arcade" data-hcat="life" style="border-color: rgba(255, 227, 77, 0.65);">
           <div>
-            <div class="help-menu-title">🎮 12. 地下遊戯場（ミニゲーム）</div>
+            <div class="help-menu-title">🎮 12. 地下遊戯場（ミニゲーム4種）</div>
             <div class="help-menu-sub">地下チンチロ・石キャッチ・30秒誤字仕分け・借用書めくり</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="story" style="border-color: rgba(212, 175, 55, 0.75);">
+        <button type="button" class="help-menu-card-btn" data-help-page="story" data-hcat="life" style="border-color: rgba(212, 175, 55, 0.75);">
           <div>
-            <div class="help-menu-title">📖 13. 錬成譚・メインストーリー ＆ 絆ストーリー</div>
-            <div class="help-menu-sub">錬成力スタミナ・強敵バリア攻略・欠片アイテム・絆エピソード</div>
+            <div class="help-menu-title">📖 13. 錬成譚・ストーリー ＆ 新5大ギミック</div>
+            <div class="help-menu-sub">錬成力スタミナ・バリア＆新5大ギミック攻略・欠片・絆ストーリー</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="fishing" style="border-color: rgba(56, 189, 248, 0.75);">
+        <button type="button" class="help-menu-card-btn" data-help-page="fishing" data-hcat="life" style="border-color: rgba(56, 189, 248, 0.75);">
           <div>
             <div class="help-menu-title">🎣 14. 無限錬成湖＆海釣りフィッシング</div>
             <div class="help-menu-sub">リアル気象・時合・LBリール＆サミング・活け締め・魚料理バフ</div>
@@ -64130,21 +64953,25 @@ window.EQUIP_MASTER_LIST = [];
           <span class="help-menu-arrow">➔</span>
         </button>
 
-        <button type="button" class="help-menu-card-btn" data-help-page="soundroom" style="border-color: rgba(253, 224, 71, 0.75);">
+        <button type="button" class="help-menu-card-btn" data-help-page="soundroom" data-hcat="life" style="border-color: rgba(253, 224, 71, 0.75);">
           <div>
-            <div class="help-menu-title">🎵 15. Hi-Fiサウンドルーム（NG-808ES）</div>
-            <div class="help-menu-sub">80s管球回路・16BIT実機DSP・20-CHコンソール・自前/共有音源</div>
+            <div class="help-menu-title">🎵 15. サウンドルーム・アプリ・特殊演出</div>
+            <div class="help-menu-sub">NG-808ES・Android PiP・ショートカット・自爆スイッチ＆偽エラー</div>
           </div>
           <span class="help-menu-arrow">➔</span>
         </button>
       </div>
     </div>
 
-    <!-- ==================== 【画面2】詳細ページビュー（戻るボタン付き） ==================== -->
+    <!-- ==================== 【画面2】詳細ページビュー（戻る・前後移動ボタン付き） ==================== -->
     <div id="helpDetailView" class="help-detail-view">
       <div class="help-detail-topbar">
-        <button type="button" class="help-back-btn" id="helpBackToIndexBtn">← 一覧へ戻る</button>
-        <strong id="helpDetailTitleText" style="font-size: 0.92rem; color: #ffe34d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">詳細タイトル</strong>
+        <button type="button" class="help-back-btn" id="helpBackToIndexBtn">← 一覧へ</button>
+        <strong id="helpDetailTitleText" style="font-size: 0.88rem; color: #ffe34d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: center;">詳細タイトル</strong>
+        <div style="display:flex; gap:4px; flex-shrink:0;">
+          <button type="button" class="help-nav-mini-btn" id="helpPrevPageBtn" title="前の項目">◀</button>
+          <button type="button" class="help-nav-mini-btn" id="helpNextPageBtn" title="次の項目">▶</button>
+        </div>
       </div>
       <div class="help-detail-scroll" id="helpDetailContentBox"></div>
     </div>
@@ -64231,13 +65058,20 @@ function renderAttrInteractiveSection(filterKey) {
     }
     const winHtml = m.win.length > 0 ? m.win.map(chipHtml).join('') : '<span style="color:var(--muted);">なし（等倍）</span>';
     const loseHtml = m.lose.length > 0 ? m.lose.map(chipHtml).join('') : '<span style="color:var(--muted);">弱点なし</span>';
+    const weakAgainstList = ATTR_VISUAL_META.filter(other => !other.isOmni && other.win.includes(m.key)).map(other => other.key);
+    const resistAgainstList = ATTR_VISUAL_META.filter(other => !other.isOmni && other.lose.includes(m.key)).map(other => other.key);
+    const weakHtml = weakAgainstList.length > 0 ? weakAgainstList.map(chipHtml).join('') : '<span style="color:var(--muted);">なし</span>';
+    const resistHtml = resistAgainstList.length > 0 ? resistAgainstList.map(chipHtml).join('') : '<span style="color:var(--muted);">なし</span>';
     return '<div class="h-attr-card">' +
       '<div class="h-attr-card-main" style="--ac:' + m.color + '; --abg:' + m.bg + ';">' +
         '<span>' + m.key + '</span><small>' + m.code + '</small>' +
       '</div>' +
       '<div style="display:flex; flex-direction:column; gap:4px;">' +
-        '<div class="h-attr-rel-row"><span class="h-rel-tag win">有利 1.5倍</span>' + winHtml + '</div>' +
-        '<div class="h-attr-rel-row"><span class="h-rel-tag lose">不利 0.75倍</span>' + loseHtml + '</div>' +
+        '<div class="h-attr-rel-row"><span class="h-rel-tag win">⚔️ 攻:有利1.5倍</span>' + winHtml + '</div>' +
+        '<div class="h-attr-rel-row"><span class="h-rel-tag lose">⚔️ 攻:不利0.75</span>' + loseHtml + '</div>' +
+        '<div style="border-top:1px dashed rgba(255,255,255,0.12); margin:1px 0;"></div>' +
+        '<div class="h-attr-rel-row"><span class="h-rel-tag win" style="border-color:#82f3f0; color:#82f3f0; background:rgba(130,243,240,0.15);">🛡️ 対ボス弱点</span>' + weakHtml + '</div>' +
+        '<div class="h-attr-rel-row"><span class="h-rel-tag lose">🛡️ 対ボス軽減</span>' + resistHtml + '</div>' +
       '</div>' +
     '</div>';
   }).join('');
@@ -64262,31 +65096,16 @@ function renderAttrInteractiveSection(filterKey) {
       }).join('') +
       '</div>';
   }
-  const T = window.GAME_TERMS || {
-    profileName: '錬成師証',
-    bpt: 'BPT',
-    gp: 'GP',
-    guildA: '🍌 黄金バナナ教団',
-    guildB: '💸 虚無・借金返済同盟',
-    stats: {
-      hp: { label: '体力' }, atk: { label: '攻撃' }, def: { label: '防御' }, matk: { label: '魔力' },
-      mdef: { label: '魔防' }, spd: { label: '俊敏' }, dex: { label: '技量' }, luk: { label: '運力' }
-    }
-  };
-  const ALL_8_STATS_LABEL = ['hp','atk','def','matk','mdef','spd','dex','luk'].map(k => T.stats[k].label).join('・');
-
   const HELP_PAGES = {
     basic: {
-      title: '🎰 基本の遊び方',
-      html: '<div style="display:flex; flex-direction:column; gap:10px;">' +
-        '<div>・<strong>名前を錬成</strong>：バナナ石を消費して錬成を回し、図鑑コンプリートを目指します（毎日朝9:00に1回無料！）。</div>' +
-        '<div>・<strong>💸 借金と貯金</strong>：バナナ石ショップで架空課金すると借金が増えますが、ログボやミニゲーム等で借金を減らしきるとマイナス分が<strong>「貯金（水色表示）」</strong>に変わります！</div>' +
-        '<div>・<strong>🎰 絵文字スロット役</strong>：リールの4文字に 7️⃣・💎・🍌・💰・❓・🍒・💣 が揃うと、即座に石・BPT・借金減額・バフなどのボーナスが発生します！</div>' +
-        '<div>・<strong>🔥 PICK UP（PU）錬成</strong>：期間限定で特定キャラの排出率がアップ！錬成画面上部のPUバナーや「📊 提供割合」から確認できます。</div>' +
-        '<div>・<strong>🎲 今日の気まぐれブースト</strong>：毎朝9:00に全15種類のランダムバフ（確率UP・獲得BPT UP・火/水/風/光/闇/零/電/星のレイド火力UPなど）が日替わりで発動します。</div>' +
-        '<div>・<strong>💬 相棒つぶやき吹き出し</strong>：メイン相棒を設定するとホーム画面の吹き出しで応援してくれます（タップでセリフ切替）。</div>' +
-        '<div>・<strong>🎬 図鑑リプレイ＆メッセージOFF</strong>：獲得済キャラの図鑑詳細から召喚演出を何度でもリプレイできます（専用メッセージ持ちキャラはチェックボックスで演出後のメッセージ表示をOFFに切替可能）。</div>' +
-        '<div>・<strong>天井システム</strong>：200連以内にUSSR以上が出ない場合、200連目で<strong>USSR以上が確定</strong>します。</div>' +
+      title: '🎰 基本の遊び方・ボーナス・天井',
+      html: '<div class="help-tip-list">' +
+        '<div class="help-tip-item">・<strong>名前を錬成（毎日1回無料）</strong>：バナナ石を消費して4文字を混ぜ合わせ、図鑑コンプリートを目指します。毎日<strong>朝9:00</strong>に1回無料枠が復活します。</div>' +
+        '<div class="help-tip-item">・<strong>🎁 新規着任＆14日カムバックボーナス</strong>：新規登録完了時に「バナナ石500個＋限界突破の星屑1個」を支給！また14日以上離脱後に復帰すると<strong>バナナ石877,877個（30日以上なら8,778,773個）</strong>と復帰応援バフが贈られます。</div>' +
+        '<div class="help-tip-item">・<strong>💸 借金と貯金</strong>：バナナ石ショップで架空課金すると借金が増えますが、ログボやミニゲーム等で借金を減らしきるとマイナス分が<strong>「貯金（水色表示）」</strong>に変わります！</div>' +
+        '<div class="help-tip-item">・<strong>🎰 絵文字スロット役</strong>：リールの4文字に 7️⃣・💎・🍌・💰・❓・🍒・💣・🍚・👙・🐉・👑 が揃うと、石・BPT・借金減額・バフなどのボーナスが即座に発動します。</div>' +
+        '<div class="help-tip-item">・<strong>🔥 PICK UP（PU）＆ 🎲 今日の気まぐれブースト</strong>：期間限定PUキャラは排出率が大幅UP！さらに毎朝9:00に全15種類の気まぐれブーストが日替わりで発動します。</div>' +
+        '<div class="help-tip-item">・<strong>🎯 200連天井システム</strong>：200連以内にUSSR以上が出ない場合、200連目で<strong>USSR以上が確定</strong>します。</div>' +
       '</div>'
     },
     rarity: {
@@ -64398,37 +65217,61 @@ function renderAttrInteractiveSection(filterKey) {
       '</div>'
     },
     story: {
-      title: '📖 錬成譚・メインストーリー ＆ 絆ストーリー',
-      html: '<div style="display:flex; flex-direction:column; gap:10px;">' +
-        '<div>・<strong>⚡ 錬成力スタミナ ＆ 章解放条件</strong>：ストーリーの出撃には錬成力を消費します（<strong>30秒ごとに1自動回復</strong>・転生するたびに上限+50＆全回復）。章によっては<strong>到達転生ランク（★1〜☆x9）</strong>や前章クリアが解放条件となります。クリア済の話は「🎬 回想（消費0）」で何度でも読み返せます。</div>' +
-        '<div>・<strong>👑 メイン相棒1体 ＆ 装備3スロット出撃</strong>：ストーリーバトルでは<strong>メイン相棒（強化ボーナス50%反映）</strong>と<strong>装備3スロット（武器・防具・紋章）</strong>で戦います。出撃準備画面の「⚡ 相棒おまかせ」「⚡ おまかせ装備」で有利属性に一括変更できます。</div>' +
-        '<div>・<strong>💠 4タイプのボスギミック攻略</strong>：章やボスに応じて4種類の戦闘タイプが出現します。<br>① <strong>バリア・ブレイク型</strong>：通常ダメを60%軽減する「💠 絶対障壁」を<strong>有利属性・💥強襲ブレイク・🔥必殺奥義</strong>で砕いて気絶を狙います。<br>② <strong>見切り反撃型</strong>：「⚔️ 見切りカウンターの構え」中は攻撃厳禁！<strong>「🛡️ 結界防御」</strong>で受け流すと敵が体勢を崩し（被ダメ1.65倍）大チャンスになります。<br>③ <strong>属性シフト型</strong>：2ターンごとに属性が変化。大技詠唱中に<strong>その時の弱点属性</strong>で攻撃すると詠唱を即キャンセルできます。<br>④ <strong>激昂・速攻レース型</strong>：ブレイク無効の代わりに防御が低く、毎ターン敵の攻撃力が+14%上昇します。手数と連撃で先に削り切りましょう。</div>' +
-        '<div>・<strong>🔹 欠片アイテム（星屑の欠片・宝玉の欠片）</strong>：ストーリーのクリア報酬等で手に入る非売品素材です。10個集めるとアイテム交換所から「💎 限界突破の星屑」「🌌 次元転生の宝玉」本体1個と交換できます。</div>' +
-        '<div>・<strong>💕 絆キャラストーリー</strong>：対象の仲間を獲得・限界突破（+0〜+5凸）すると「💕 絆キャラスト」タブから個別エピソードと読了報酬が解放されます。</div>' +
+      title: '📖 錬成譚・ストーリー ＆ 新5大ギミック',
+      html: '<div class="help-tip-list">' +
+        '<div class="help-tip-item">・<strong>⚡ 錬成力スタミナ ＆ 章解放条件</strong>：ストーリーの出撃には錬成力を消費します（<strong>30秒ごとに1自動回復</strong>・転生するたびに上限+50＆全回復）。クリア済の話は「🎬 回想（消費0）」で何度でも読み返せます。</div>' +
+        '<div class="help-tip-item">・<strong>👑 メイン相棒1体 ＆ 装備3スロット出撃</strong>：ストーリーバトルでは<strong>メイン相棒（強化ボーナス50%反映）</strong>と<strong>装備3スロット（武器・防具・紋章）</strong>で戦います。出撃準備の「⚡ 相棒おまかせ」「⚡ おまかせ装備」で有利属性へ一括変更できます。</div>' +
+        '<div class="help-tip-item">・<strong>💠 基本4タイプ ＋ 新5大ギミック攻略</strong>：<br>① <strong>バリア・ブレイク / 見切り反撃 / 属性シフト / 激昂レース</strong>の基本4タイプに加え、高難度ボスでは<strong>「🎰 因果スロット」「🔀 属性シャッフル」「⛈️ 環境気象」「⚔️ 鍔迫り合い」「🩸 血の契約」</strong>の新5大ギミックが発動！画面上部のギミック表示を確認して立ち回りましょう。</div>' +
+        '<div class="help-tip-item">・<strong>🔹 欠片アイテム ＆ 💕 絆ストーリー</strong>：報酬の「星屑の欠片・宝玉の欠片」を10個集めると交換所で本体と交換可能。対象キャラを獲得・凸すると「💕 絆キャラスト」も解放されます。</div>' +
       '</div>'
     },
     fishing: {
       title: '🎣 無限錬成湖＆海釣りフィッシング',
-      html: '<div style="display:flex; flex-direction:column; gap:10px;">' +
-        '<div>・<strong>淡水5釣り場 ＋ 海釣り5釣り場（全10スポット）</strong>：渓流・湖畔・砂礫サーフ・溶岩湖・深淵から、防波堤・磯場・白砂サーフ・断崖・沖合ボートまで全10ヶ所で釣りが楽しめます。季節・時間帯（朝マズメ・夕マズメ・夜）・天候・潮汐（大潮〜若潮）や撒き餌（コマセ）によって釣れる魚や大物率が変化します。</div>' +
-        '<div>・<strong>実釣アクション（サミング・LBレバー・タモ入れ）</strong>：キャスト着水直前にタイミングよくタップすると<strong>サミング成功</strong>で魚影が寄ります。大物の強烈な突っ込みは<strong>LB（レバーブレーキ）瞬間糸出し</strong>でラインブレイクを回避し、最後はタモ網で掬い上げましょう。</div>' +
-        '<div>・<strong>🔪 活け締め ＆ 🍳 魚料理バフ</strong>：釣った魚は「活け締め」で鮮度ランクを極限まで高めて高値で売却できるほか、料理（刺身・グリル・煮付け・極上鍋）にすると<strong>錬成排出率UP・獲得BPT UP・バトル全能力UP</strong>などの強力な食事バフが発動します。</div>' +
-        '<div>・<strong>🎧 HRTF 3D立体音響（生音バイパス）</strong>：波の方向・風向き・セミや野鳥・雷鳴の距離減衰がカメラの向きと連動して3D立体音響で再生されます（80sアナログ回路を通さずクリアな自然音で再生されます）。</div>' +
+      html: '<div class="help-tip-list">' +
+        '<div class="help-tip-item">・<strong>淡水5釣り場 ＋ 海釣り5釣り場（全10スポット）</strong>：渓流・湖畔・砂礫サーフ・溶岩湖・深淵から、防波堤・磯場・白砂サーフ・断崖・沖合ボートまで全10ヶ所で釣りが楽しめます。季節・時間帯・天候・潮汐や撒き餌で釣れる魚が変化します。</div>' +
+        '<div class="help-tip-item">・<strong>実釣アクション（サミング・LBレバー・タモ入れ）</strong>：着水直前タップで<strong>サミング成功</strong>！大物の強烈な突っ込みは<strong>LB（レバーブレーキ）瞬間糸出し</strong>でラインブレイクを回避し、最後はタモ網で掬い上げます。</div>' +
+        '<div class="help-tip-item">・<strong>🔪 活け締め ＆ 🍳 魚料理バフ</strong>：「活け締め」で鮮度を高めて高値売却できるほか、料理（刺身・グリル・煮付け・極上鍋）にすると<strong>錬成排出率UP・獲得BPT UP・バトル全能力UP</strong>の食事バフが発動します。</div>' +
+        '<div class="help-tip-item">・<strong>🎧 HRTF 3D立体音響（生音バイパス）</strong>：波・風・セミや野鳥・雷鳴の距離減衰がカメラの向きと連動して立体再生されます（80sアナログ回路を通さずクリアな自然音で再生）。</div>' +
       '</div>'
     },
     soundroom: {
-      title: '🎵 Hi-Fiサウンドルーム（NG-808ES）',
-      html: '<div style="display:flex; flex-direction:column; gap:10px;">' +
-        '<div>・<strong>全BGM・バトルSE・釣り音響・SYS試聴</strong>：ゲーム内の全楽曲・効果音・釣り環境音を16バンドVFDスペアナ＆アナログVUメーター付き80年代管球式3ヘッドデッキで試聴できます（BGM 08〜19および一部ジングルはストーリー第9章クリアで解放）。</div>' +
-        '<div>・<strong>📼 80sアナログ回路（80s:ON/OFF）＆ 🎮 16BIT実機回路（16B:SFC/MD）</strong>：「80s」をONにすると12AX7真空管の赤熱発光とともに管球サチュレーション・テープコンプ・モーター慣性加減速が有効化。「16B」ではスーパーファミコン（Sony SPC700 ガウス補間＆逆相エコー）とメガドライブ（Yamaha YM2612 ラダーDAC＆FM倍音）の実機サウンド回路を切り替えられます。</div>' +
-        '<div>・<strong>🎛️ 20-CH MASTER CONSOLE</strong>：6バンドEQ・テープ/真空管サチュレーション・エキサイター・16BIT LO-FI・デュアルLFOワウフラッター（WOW/FLUT）・物理モデリング針ノイズ（VINYL DUST）・磁気テープサーマルヒス（TAPE HISS）・ランダムテープドロップアウト（DROPOUT）・M/Sステレオ幅・初期反射/ホール残響・モノベース・SSLパンチ・マキシマイザーの全20チャンネル＋10種プリセットをリアルタイム調整できます（FLAT時は余計な残響やEQを排したピュア原音モニターになります）。</div>' +
-        '<div>・<strong>📺 80s 業務用9インチCRTモニター（PVM-9040）＆ TX-808 コメント端末</strong>：端末内動画（.mp4 / .webm / .mov）・HLSライブストリーム（.m3u8）・直リンク動画のほか、カスタムタブに登録された<strong>主要14サイト（YouTube / YouTube Live / Twitch / Bilibili / ニコニコ動画・生放送 / ツイキャス / Kick / Vimeo / Dailymotion / Spotify / SoundCloud / Mixcloud / Bandcamp）</strong>のURLを自動認識し、アパーチャグリル走査線・RGB色収差・時折走るトラッキング乱れ付きの80sブラウン管モニターで再生できます（YouTube Live / Twitch / Bilibili 再生時は「💬 CHAT」から80s音響カプラ端末風モーダルでコメント・弾幕を表示可能）。</div>' +
-        '<div>・<strong>📂 TAPE LOAD（端末内読み込み）＆ カスタムタブ</strong>：右上の「TAPE LOAD」から端末内の音声（MP3 / WAV / M4A / FLAC）や動画（MP4 / WebM / MOV）を省メモリストリーミング方式で再生できます（<strong>端末内のみで処理され、サーバーへ送信・保存されることは一切ありません</strong>）。<br><span style="color:#ff8cc8; font-size:0.74rem;">※著作権・著作隣接権を侵害する市販曲・無断転載データや、権利者・外部サービスの規約に反するURLの登録・公開は利用規約により固く禁止されています。必ず自作または権利クリア済みのデータ・公式埋め込み許可URLのみをご使用ください。</span></div>' +
+      title: '🎵 サウンドルーム ＆ アプリ・設定機能',
+      html: '<div class="help-tip-list">' +
+        '<div class="help-tip-item">・<strong>🎵 Hi-Fiデッキ（NG-808ES）＆ 20-CHコンソール</strong>：全BGM・SE・釣り音響を16バンドVFDスペアナ＆VUメーター付きデッキで試聴可能。「80s」管球回路・「16B:SFC/MD」実機DSP・20-CHコンソール・業務用9インチCRTモニター（PVM-9040）＆TX-808コメント端末・TAPE LOAD（端末内ファイル読込）を搭載しています。</div>' +
+        '<div class="help-tip-item">・<strong>📱 Androidアプリ版（APK）専用便利機能</strong>：<br>① <strong>ミニ画面PiP再生</strong>：サウンドルームを開いたままホーム画面へ戻ると、VFD曲名＆VUメーター（またはCRT映像）の小型ウィンドウへ自動移行し、リモコンボタンで前曲・停止・次曲を操作できます。<br>② <strong>アイコン長押しショートカット</strong>：アプリアイコン長押しから「無限錬成湖 / サウンドルーム / ストーリー」へ直接起動できます。</div>' +
+        '<div class="help-tip-item">・<strong>⚙️ 環境・サウンド設定</strong>：メニューの「⚙️ 設定」から、<strong>バイブレーション演出ON/OFF・演出軽量化モード・画面シェイク/フラッシュ軽減・当たり自動停止・87連演出・相棒吹き出し表示・マスタキャッシュ再取得・マスター/BGM/SE個別音量</strong>を細かく調整できます。</div>' +
+        '<div class="help-tip-item" style="border-color:rgba(255,42,85,0.45);">・<strong>☢️「絶対押すな」自爆スイッチ ＆ ⚠️ 偽エラー演出</strong>：<br>① メニュー最下部の<strong>「☢️ 絶対押すな」</strong>を押すと、召喚機関の魔力炉が臨界暴走し防弾ガラスが粉砕されるメルトダウン演出が発生します（※セーブデータは消えず、「🔄 再読み込み」から初回起動シーケンスへ安全に復帰できます）。<br>② ストーリーや特殊ボス戦で発生する<strong>偽エラー画面（SBOX_FATAL / STATUS_ACCESS_VIOLATION）</strong>はフィクション演出です。表示される<strong>黄色い異常ログ行を連続タップ（ボス戦では6秒以内に14連打）</strong>すると封印を砕いて突破できます！</div>' +
       '</div>'
     }
   };
 
+  const PAGE_KEYS = Object.keys(HELP_PAGES);
+  let currentHelpPageKey = '';
+  let currentHelpCat = 'all';
+
+  function filterHelpMenuCards() {
+    const kw = (document.getElementById('helpKeywordSearchInput')?.value || '').trim().toLowerCase();
+    modal.querySelectorAll('#helpMenuGrid [data-help-page]').forEach(function(btn) {
+      const catOk = (currentHelpCat === 'all') || (btn.dataset.hcat === currentHelpCat);
+      const pKey = btn.dataset.helpPage;
+      const pageObj = HELP_PAGES[pKey];
+      const fullTxt = (btn.textContent + ' ' + (pageObj && pageObj.html ? pageObj.html.replace(/<[^>]+>/g, ' ') : '')).toLowerCase();
+      const kwOk = !kw || fullTxt.includes(kw);
+      btn.style.display = (catOk && kwOk) ? 'flex' : 'none';
+    });
+  }
+
+  document.getElementById('helpKeywordSearchInput')?.addEventListener('input', filterHelpMenuCards);
+  document.getElementById('helpCatTabs')?.addEventListener('click', function(e) {
+    const tab = e.target.closest('[data-hcat]');
+    if (!tab) return;
+    currentHelpCat = tab.dataset.hcat || 'all';
+    document.querySelectorAll('#helpCatTabs .help-cat-btn').forEach(b => b.classList.toggle('active', b === tab));
+    filterHelpMenuCards();
+  });
+
   function showHelpIndex() {
+    currentHelpPageKey = '';
     if (indexView) indexView.style.display = 'block';
     if (detailView) detailView.classList.remove('active');
   }
@@ -64436,6 +65279,7 @@ function renderAttrInteractiveSection(filterKey) {
   function showHelpDetail(pageKey) {
     const page = HELP_PAGES[pageKey];
     if (!page) return;
+    currentHelpPageKey = pageKey;
     if (detailTitleEl) detailTitleEl.textContent = page.title;
     if (detailContentEl) {
       detailContentEl.innerHTML = typeof page.dynamicHtml === 'function' ? page.dynamicHtml() : page.html;
@@ -64445,6 +65289,20 @@ function renderAttrInteractiveSection(filterKey) {
     if (detailView) detailView.classList.add('active');
     if (typeof page.onRender === 'function') page.onRender();
   }
+
+  document.getElementById('helpPrevPageBtn')?.addEventListener('click', function() {
+    const idx = PAGE_KEYS.indexOf(currentHelpPageKey);
+    if (idx === -1) return;
+    const prevKey = PAGE_KEYS.at((idx - 1 + PAGE_KEYS.length) % PAGE_KEYS.length);
+    if (prevKey) showHelpDetail(prevKey);
+  });
+
+  document.getElementById('helpNextPageBtn')?.addEventListener('click', function() {
+    const idx = PAGE_KEYS.indexOf(currentHelpPageKey);
+    if (idx === -1) return;
+    const nextKey = PAGE_KEYS.at((idx + 1) % PAGE_KEYS.length);
+    if (nextKey) showHelpDetail(nextKey);
+  });
 
   modal.querySelectorAll('[data-help-page]').forEach(function(btn) {
     btn.addEventListener('click', function() { showHelpDetail(btn.dataset.helpPage); });
@@ -70055,9 +70913,39 @@ function getEquippedTitleObj() {
     flex-direction: row !important;
     padding: 1px 0 !important;
   }
+  #soundRoomModal .sr-console-header-btns {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+  }
+  #soundRoomModal .sr-console-header-btns .sr-analog-metal-btn,
+  #soundRoomModal .sr-console-header-btns .sr-drawer-toggle-btn {
+    padding: 4px 3px !important;
+    font-size: 0.56rem !important;
+  }
   #soundRoomModal .sr-vol-speed-grid {
+    grid-template-columns: 1fr !important;
     margin-bottom: 0 !important;
-    padding: 4px 5px !important;
+    padding: 5px 6px !important;
+    gap: 5px !important;
+  }
+  #soundRoomModal .sr-bus-mix-row {
+    grid-template-columns: 1fr !important;
+    gap: 4px !important;
+  }
+  #soundRoomModal .sr-console-grid-16 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px 6px !important;
+    max-height: 36dvh !important;
+    overflow-y: auto !important;
+    padding: 5px !important;
+  }
+  #soundRoomModal .sr-preset-strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+  }
+  #soundRoomModal .sr-preset-btn {
+    font-size: 0.48rem !important;
+    padding: 3px 1px !important;
   }
   #soundRoomModal .sound-room-tabs {
     margin-bottom: 4px !important;
@@ -99902,6 +100790,118 @@ body.lite-mode .svg-real-bow-spray {
 <script>
 window.__currentLoadingFile = '読み込み完了';
 if (typeof window.applyGameTermsToDom === 'function') window.applyGameTermsToDom();
+
+(function bindBatchTitleUnlockPresenter() {
+  window.openBatchTitleUnlockModal = function(unlockedTitles) {
+    const list = Array.isArray(unlockedTitles) ? unlockedTitles.filter(Boolean) : new Array();
+    if (list.length === 0) return;
+
+    const showModalTask = () => {
+      const modal = document.getElementById('batchTitleUnlockModal');
+      const headerEl = document.getElementById('batchTitleHeader');
+      const subEl = document.getElementById('batchTitleSub');
+      const listBox = document.getElementById('batchTitleListBox');
+      const pagerRow = document.getElementById('batchTitlePagerRow');
+      const prevBtn = document.getElementById('batchTitlePrevBtn');
+      const nextBtn = document.getElementById('batchTitleNextBtn');
+      const pageLabel = document.getElementById('batchTitlePageLabel');
+      const equipBtn = document.getElementById('equipLatestBatchTitleBtn');
+      const closeBtn = document.getElementById('closeBatchTitleModalBtn');
+      if (!modal || !listBox) return;
+
+      const PAGE_SIZE = 5;
+      const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+      let curPage = 0;
+
+      if (headerEl) {
+        headerEl.textContent = list.length > 1
+          ? `🏅 新しい称号を ${list.length}個 まとめて獲得！`
+          : '🏅 新しい称号を獲得しました！';
+      }
+      if (subEl) {
+        subEl.textContent = list.length > PAGE_SIZE
+          ? `1ページ ${PAGE_SIZE}個ずつ確認できます（全 ${totalPages} ページ）`
+          : '錬成師証の「戦績・称号」からいつでも付け替えられます。';
+      }
+
+      const renderPage = () => {
+        const start = curPage * PAGE_SIZE;
+        const slice = list.slice(start, start + PAGE_SIZE);
+        listBox.innerHTML = slice.map(t => {
+          const safeName = String(t.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const safeCond = String(t.cond || '条件達成').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `
+            <div style="background:rgba(0,0,0,0.44); border:1px solid rgba(255,227,77,0.45); border-radius:10px; padding:7px 10px;">
+              <div style="font-weight:900; font-size:0.86rem; color:#ffe34d;">${safeName}</div>
+              <div style="font-size:0.68rem; color:#cbd5e1; margin-top:2px;">達成条件: ${safeCond}</div>
+            </div>
+          `;
+        }).join('');
+
+        if (pagerRow) {
+          pagerRow.style.display = totalPages > 1 ? 'flex' : 'none';
+        }
+        if (pageLabel) pageLabel.textContent = `${curPage + 1} / ${totalPages} ページ`;
+        if (prevBtn) prevBtn.disabled = (curPage <= 0);
+        if (nextBtn) nextBtn.disabled = (curPage >= totalPages - 1);
+      };
+
+      if (prevBtn) prevBtn.onclick = () => { if (curPage > 0) { curPage--; renderPage(); } };
+      if (nextBtn) nextBtn.onclick = () => { if (curPage < totalPages - 1) { curPage++; renderPage(); } };
+
+      const latestTitle = list.at(list.length - 1);
+      if (equipBtn) {
+        equipBtn.style.display = (latestTitle && latestTitle.id) ? 'inline-block' : 'none';
+        equipBtn.onclick = () => {
+          if (latestTitle && latestTitle.id) {
+            saveData.equippedTitleId = latestTitle.id;
+            persistSaveData();
+            if (typeof renderPlayerNameUI === 'function') renderPlayerNameUI();
+            celebrate(`🏅 称号「${latestTitle.name}」を装備しました！`);
+          }
+          modal.classList.remove('open');
+        };
+      }
+      if (closeBtn) closeBtn.onclick = () => modal.classList.remove('open');
+
+      renderPage();
+      modal.classList.add('open');
+    };
+
+    if (typeof window.enqueueSequentialModal === 'function') {
+      window.enqueueSequentialModal(showModalTask, 'batchTitleUnlockModal');
+    } else {
+      showModalTask();
+    }
+  };
+
+  if (typeof window.checkAndNotifyNewTitles === 'function' && !window.checkAndNotifyNewTitles._batchWrapped) {
+    const origCheckTitles = window.checkAndNotifyNewTitles;
+    window.checkAndNotifyNewTitles = function(silentMode) {
+      if (typeof NOGAMIN_TITLES === 'undefined' || !Array.isArray(NOGAMIN_TITLES)) {
+        return origCheckTitles.apply(this, arguments);
+      }
+      if (!Array.isArray(saveData.notifiedTitleIds)) saveData.notifiedTitleIds = new Array();
+      const newlyUnlocked = new Array();
+      NOGAMIN_TITLES.forEach(t => {
+        if (!t || !t.id || saveData.notifiedTitleIds.includes(t.id)) return;
+        let ok = false;
+        try { ok = typeof t.check === 'function' ? !!t.check() : false; } catch (e) {}
+        if (ok) {
+          saveData.notifiedTitleIds.push(t.id);
+          newlyUnlocked.push(t);
+        }
+      });
+      if (newlyUnlocked.length > 0) {
+        persistSaveData();
+        if (!silentMode) {
+          window.openBatchTitleUnlockModal(newlyUnlocked);
+        }
+      }
+    };
+    window.checkAndNotifyNewTitles._batchWrapped = true;
+  }
+})();
 if (typeof window.setAnalogAudioEnabled === 'function' && typeof window.isAnalogAudioEnabled === 'function') {
   window.setAnalogAudioEnabled(window.isAnalogAudioEnabled(), true);
 }

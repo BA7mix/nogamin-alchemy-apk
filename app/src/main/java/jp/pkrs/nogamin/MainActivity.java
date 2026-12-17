@@ -260,9 +260,9 @@ public class MainActivity extends AppCompatActivity {
             try {
                 SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
                 String sig = prefs.getString("bundle_sig", "bundled");
-                return "{\"verCode\":" + 9 + ",\"verName\":\"6.2.9\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
+                return "{\"verCode\":" + 10 + ",\"verName\":\"6.2.10\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
             } catch (Exception e) {
-                return "{\"verCode\":" + 9 + ",\"verName\":\"6.2.9\",\"otaSig\":\"\"}";
+                return "{\"verCode\":" + 10 + ",\"verName\":\"6.2.10\",\"otaSig\":\"\"}";
             }
         }
 
@@ -415,7 +415,7 @@ public class MainActivity extends AppCompatActivity {
         });
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.9");
+        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.10");
         s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true);
         s.setSupportZoom(true); s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
@@ -517,7 +517,7 @@ public class MainActivity extends AppCompatActivity {
     private void ensureInitialAssetsCopied(File wwwDir) {
         if (!wwwDir.exists()) wwwDir.mkdirs();
         SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
-        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 9;
+        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 10;
         File idxFile = new File(wwwDir, "index.html");
         if (savedVer == curVer && idxFile.exists() && idxFile.length() > 1000) return;
         prefs.edit().putInt("apk_ver_code", curVer).remove("bundle_sig").apply();
