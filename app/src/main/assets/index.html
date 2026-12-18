@@ -3877,19 +3877,306 @@ body.reach-scroll-lock .god-ticker-track {
     display: block;
   }
 
-  /* Android APK 横画面ガチャ回転時のWebViewレイヤー再合成チカチカ防止（見た目維持） */
-  html.is-android-apk .panel.machine {
-    contain: paint;
+  /* スマホ横画面専用：ガチャ筐体（.panel.machine）が1画面に収まり見やすく回しやすいコンパクト配置 */
+  .main {
+    gap: 12px;
+    align-items: start;
   }
-  html.is-android-apk .orb {
-    transform: translateZ(0);
-    contain: paint;
+  .panel.machine {
+    min-height: 0 !important;
+    padding: 12px 14px !important;
   }
-  html.is-android-apk .dex-item {
-    content-visibility: visible !important;
+  .panel.machine::before {
+    top: 7px;
+    left: 10px;
+    font-size: 1.05rem;
   }
-  html.is-android-apk .char-frame-wrapper {
-    transform: none !important;
+  .panel.machine::after {
+    bottom: 7px;
+    right: 10px;
+    font-size: 1.05rem;
+  }
+  .machine-status-row {
+    margin-bottom: 5px !important;
+    gap: 4px !important;
+  }
+  .machine-status-row .stat-pill {
+    padding: 2px 7px !important;
+    font-size: 0.64rem !important;
+  }
+  .partner-whisper-box {
+    margin: 4px auto 4px !important;
+    padding: 4px 8px !important;
+  }
+  .partner-whisper-avatar {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .partner-whisper-name {
+    font-size: 0.62rem !important;
+  }
+  .partner-whisper-text {
+    font-size: 0.68rem !important;
+    line-height: 1.3 !important;
+  }
+  .orb {
+    margin: 6px 0 5px !important;
+    padding: 10px 10px !important;
+    border-radius: 18px !important;
+  }
+  .orb:before, .orb:after {
+    top: 7px;
+    font-size: 1rem;
+  }
+  .result {
+    font-size: clamp(1.9rem, 9.5dvh, 2.85rem) !important;
+    height: clamp(2.95rem, 15.5dvh, 4.2rem) !important;
+    gap: clamp(6px, 1.8vw, 14px) !important;
+  }
+  .result.long-name {
+    font-size: clamp(1.25rem, 6.2dvh, 1.9rem) !important;
+  }
+  .caption {
+    min-height: 1.5em !important;
+    margin-bottom: 3px !important;
+    font-size: 0.76rem !important;
+  }
+  .pity-bar-wrap {
+    margin: 2px 0 6px !important;
+    padding: 4px 10px !important;
+  }
+  .pity-bar-header {
+    font-size: 0.64rem !important;
+  }
+  .btn-group {
+    gap: 5px !important;
+    margin-top: 2px !important;
+  }
+  .rollbtn {
+    padding: 6px 4px !important;
+    border-radius: 10px !important;
+    font-size: 0.72rem !important;
+  }
+  .rollbtn small {
+    font-size: 0.6rem !important;
+  }
+  .auto-options {
+    margin-top: 7px !important;
+    gap: 5px !important;
+    font-size: 0.68rem !important;
+  }
+  .auto-options label {
+    padding: 4px 9px !important;
+    gap: 5px !important;
+  }
+  .auto-options input[type="checkbox"] {
+    width: 14px !important;
+    height: 14px !important;
+  }
+  .volume-control-box {
+    margin-top: 6px !important;
+    padding: 4px 10px !important;
+    max-width: 100% !important;
+  }
+  .hint {
+    margin-top: 5px !important;
+    font-size: 0.64rem !important;
+  }
+  /* 右側パネル（確率・実績図鑑・最近の結果）の横画面UI崩れ防止＆視認性向上 */
+  .side {
+    padding: 11px 12px !important;
+    gap: 8px !important;
+  }
+  .side h2 {
+    font-size: 0.72rem !important;
+    letter-spacing: 0.03em !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .side .minihead {
+    gap: 4px !important;
+    margin-bottom: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  .side .minihead > div {
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+  }
+  .side .counter {
+    font-size: 0.66rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  #openFullDexModalBtn,
+  #openDropRateModalBtn {
+    padding: 2px 7px !important;
+    font-size: 0.62rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  #todayWhimsyBoostBanner {
+    padding: 4px 8px !important;
+    margin-bottom: 5px !important;
+    font-size: 0.66rem !important;
+  }
+  .odds strong {
+    font-size: 1.5rem !important;
+  }
+  .odds span {
+    font-size: 0.72rem !important;
+    padding-bottom: 2px !important;
+  }
+  .meter {
+    margin-top: 6px !important;
+  }
+  .side .rule {
+    margin-top: 5px !important;
+    font-size: 0.7rem !important;
+    line-height: 1.45 !important;
+  }
+  #dexFilterOwnedBtn,
+  #dexAttrFilterSelect,
+  #dexSortSelect,
+  #bulkCharLbBtn {
+    padding: 2px 6px !important;
+    font-size: 0.6rem !important;
+  }
+  .dex-grid {
+    max-height: 150px !important;
+    gap: 4px !important;
+  }
+  .dex-item {
+    padding: 3px 5px !important;
+    font-size: 0.68rem !important;
+  }
+  .side .log {
+    max-height: 54px !important;
+    gap: 4px !important;
+  }
+  .side .chip {
+    padding: 3px 6px !important;
+    font-size: 0.68rem !important;
+  }
+  #openFullHistoryModalBtn {
+    margin-top: 5px !important;
+    padding: 5px 10px !important;
+    font-size: 0.7rem !important;
+  }
+
+  /* 図鑑詳細モーダル（#dexDetailModal）横画面時の縦詰め＆視認性最適化 */
+  #dexDetailModal .modal-card {
+    max-width: min(560px, 94vw) !important;
+    height: calc(100dvh - 14px) !important;
+    max-height: calc(100dvh - 14px) !important;
+    padding: 8px 12px !important;
+  }
+  #dexDetailModal .dex-detail-nav-bar {
+    margin-bottom: 4px !important;
+  }
+  #dexDetailModal .dex-thumb-lg,
+  #dexDetailModal .char-frame-wrapper.lg,
+  #dexDetailModal .no-img-icon.lg {
+    width: 62px !important;
+    height: 62px !important;
+    margin-bottom: 2px !important;
+  }
+  #dexDetailModal #dexDetailName {
+    font-size: 1.12rem !important;
+  }
+  #dexDetailModal .dex-lb-stars-lg {
+    font-size: 0.68rem !important;
+    padding: 1px 8px !important;
+    margin-bottom: 3px !important;
+  }
+  #dexDetailModal .modal-actions {
+    margin-top: 4px !important;
+    padding-top: 4px !important;
+  }
+
+  /* スマホ横画面専用（全端末共通）：錬成師証（#myProfileModal）左右2分割UI */
+  #myProfileModal {
+    padding: 6px 10px !important;
+  }
+  #myProfileModal .profile-modal-card {
+    width: min(820px, 96vw) !important;
+    max-width: min(820px, 96vw) !important;
+    height: calc(100dvh - 12px) !important;
+    max-height: calc(100dvh - 12px) !important;
+    padding: 8px 12px !important;
+  }
+  #myProfileModal .profile-modal-card > h2 {
+    font-size: 0.92rem !important;
+    margin-bottom: 5px !important;
+    padding-bottom: 4px !important;
+  }
+  #myProfileModal .prof-landscape-split-wrap {
+    display: grid !important;
+    grid-template-columns: 0.95fr 1.15fr !important;
+    gap: 10px !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  #myProfileModal .prof-landscape-left {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding-right: 2px !important;
+  }
+  #myProfileModal .prof-landscape-right {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    padding-left: 10px;
+  }
+  #myProfileModal .profile-modal-footer {
+    margin-top: 5px !important;
+    padding-top: 5px !important;
+  }
+  #myProfileModal .profile-modal-footer button {
+    padding: 6px 6px !important;
+    font-size: 0.72rem !important;
+  }
+  #myProfileModal #nameChangeStatusNote {
+    display: none !important;
+  }
+
+  /* Android APK 横画面限定：右側図鑑グリッドを非表示にして「🔍 拡大表示」へ集約しスロット60fps確保 */
+  html.is-android-apk .side section:has(#dexGrid) > div:not(.minihead),
+  html.is-android-apk #dexGrid {
+    display: none !important;
+  }
+  html.is-android-apk .side section:has(#dexGrid)::after {
+    content: "📖 横画面軽量モード：実績図鑑は上の「🔍 拡大表示」から全画面で閲覧・限界突破できます";
+    display: block;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(130, 243, 240, 0.08);
+    border: 1px dashed rgba(130, 243, 240, 0.45);
+    color: #82f3f0;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.4;
+  }
+  html.is-android-apk h1 .logo-jp,
+  html.is-android-apk h1 .logo-en,
+  html.is-android-apk .hero-magic-halo,
+  html.is-android-apk .hero-magic-halo:before,
+  html.is-android-apk .v6-logo-ring-outer,
+  html.is-android-apk .v6-logo-ring-inner,
+  html.is-android-apk .v6-logo-hexagram,
+  html.is-android-apk .v6-logo-sparks {
+    animation: none !important;
+  }
+  html.is-android-apk body:is(:has(.result.spinning), :has(.drum-strip)) :is(.god-ticker-track, .story-status-marquee-track) {
+    animation-play-state: paused !important;
   }
 }
 
@@ -10189,6 +10476,7 @@ const LAYOUT_CFG = {
   // JSが正常に起動したらCSSフェイルセーフ（2.2秒後の強制エラー表示）を解除する
   if (errPanel) errPanel.classList.remove('css-failsafe-armed');
   window.addEventListener('error', (ev) => {
+    if (window.__mainErrorHandlerReady) return;
     if (introStage) introStage.classList.add('hidden');
     if (btn) btn.disabled = true;
     errTint = 0.4;
@@ -10441,6 +10729,8 @@ const LAYOUT_CFG = {
       if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '🔄 再読み込み'; retryBtn.style.opacity = ''; }
       if (copyBtnEl) copyBtnEl.style.display = '';
       if (timerWrapEl) timerWrapEl.style.display = 'none';
+      if (secLabelEl) secLabelEl.textContent = '6.0s';
+      if (timeFillEl) timeFillEl.style.width = '100%';
       if (crackOvEl) crackOvEl.className = 'story-fake-err-crack';
       if (anomBtnEl) { anomBtnEl.style.display = 'none'; anomBtnEl.classList.remove('urgent-hint'); anomBtnEl.onclick = null; }
       if (hintTextEl) hintTextEl.style.display = 'none';
@@ -10509,7 +10799,7 @@ const LAYOUT_CFG = {
             simViewport.classList.add('is-hidden-completely');
           }, 550);
           if (typeof onBreakDone === 'function') onBreakDone();
-          if (savedPrevBgmKey && typeof window.playStoryBgm === 'function') {
+          if (!isFromBattle && savedPrevBgmKey && typeof window.playStoryBgm === 'function') {
             setTimeout(() => { if (!window._storyCurrentBgmKey) window.playStoryBgm(savedPrevBgmKey); }, 450);
           }
         }, 320);
@@ -10575,14 +10865,16 @@ const LAYOUT_CFG = {
     wakeReactorLoad();
     isBooting = false;
     isWarmStandby = !!isSecondVisit;
-    btn.disabled = false;
     simViewport.classList.toggle('is-hot-start', !!isSecondVisit);
     warmPress = isSecondVisit ? 1.0 : 0.0;
     gates.fill(0); gateStarts.fill(-1);
     backGates.fill(0); backGateStarts.fill(-1);
     setLoadProgress(0, isSecondVisit ? 'PHASE: HIGH-PRESSURE STANDBY' : 'PHASE: SEAM LOCKED');
-    statusEl.textContent = isSecondVisit ? 'SEAM PRESSURIZED — CORE TEMP [8,400K / HOT START READY]' : 'SEAM LOCKED — CORE TEMP [1,200K / 0%]';
-    if (btnLabel) btnLabel.textContent = isSecondVisit ? '高圧一斉解放・同期中...' : '炉心解放・重起動';
+    if (window._postSyncGateDone && !window._bootUpdateHold) {
+      window.setBootIgnitionGate(false);
+    } else {
+      window.setBootIgnitionGate(true, isSecondVisit ? '高圧一斉解放・同期中...' : '召喚機関データ同期中...');
+    }
     const blackLoadingVeil = document.getElementById('pkrsBlackLoadingVeil');
     const preLoadWaitMs = isSecondVisit ? 0 : 4200;
     if (blackLoadingVeil) {
@@ -10805,7 +11097,7 @@ const LAYOUT_CFG = {
   const BOOT_SEEN_KEY = 'nogamin_boot_intro_seen_v1';
   let isHotBootProd = false;
   try { isHotBootProd = localStorage.getItem(BOOT_SEEN_KEY) === '1'; } catch (e) {}
-  const wasAlreadyFinishedEarly = Boolean(window.isBootFinished || window._isSheetMasterLoaded);
+  const wasAlreadyFinishedEarly = Boolean(window.isBootFinished || window._isSheetMasterLoaded || typeof window._runPostSyncGate === 'function');
   window._isSheetMasterLoaded = wasAlreadyFinishedEarly;
   window.updateBootProgress = (pct, msg) => {
     if (isBooting && !isWarmStandby) return;
@@ -10830,6 +11122,8 @@ const LAYOUT_CFG = {
   };
   window.failAlchemyBootLoader = (detailText, isAdminPreview = false) => {
     window._isAdminBootErrorPreview = !!isAdminPreview;
+    window._bootIgnitionGateReason = '';
+    window._bootUpdateHold = false;
     const retryBtnEl = document.getElementById('errRetryBtn');
     if (retryBtnEl) retryBtnEl.textContent = isAdminPreview ? '🔙 Adminへ戻る（閉じる）' : '🔄 再読み込み';
     clearAllTimers();
@@ -11001,8 +11295,9 @@ const LAYOUT_CFG = {
       }, 1450));
     }, 1650));
   };
-  document.getElementById('errRetryBtn').onclick = (e) => {
+  document.getElementById('errRetryBtn').onclick = function(e) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (this.disabled || this.dataset.locked === '1') return;
     if (isFakeErrorActiveNow) {
       triggerShock(0.055);
       const hintTextEl = document.getElementById('fakeErrHintText');
@@ -11021,7 +11316,14 @@ const LAYOUT_CFG = {
       setTimeout(() => { stopReactorLoad(); simViewport.classList.add('is-hidden-completely'); }, 450);
       return;
     }
-    try { localStorage.removeItem(BOOT_SEEN_KEY); } catch (e) {}
+    this.disabled = true;
+    this.dataset.locked = '1';
+    this.style.opacity = '0.5';
+    this.textContent = '🔄 再読み込み中...';
+    try {
+      localStorage.removeItem(BOOT_SEEN_KEY);
+      localStorage.removeItem('nogamin_master_snapshot_v1');
+    } catch (err) {}
     const ua = navigator.userAgent || '';
     const host = (window.location && window.location.hostname) || '';
     const isApkOrPwa = /NogaminAPK/i.test(ua)
@@ -11132,8 +11434,8 @@ const LAYOUT_CFG = {
     window.failAlchemyBootLoader(pendingBootErr);
   } else {
     playIntroSequence(isHotBootProd);
-    if (wasAlreadyFinishedEarly && isHotBootProd) {
-      window.finishAlchemyBootLoader();
+    if (wasAlreadyFinishedEarly && typeof window._runPostSyncGate === 'function') {
+      window._runPostSyncGate();
     }
   }
   rafId = requestAnimationFrame(frame);
@@ -11643,6 +11945,8 @@ const LAYOUT_CFG = {
   <div class="modal-card profile-modal-card" style="max-width: 520px; width: 96vw;">
     <h2 style="text-align: center; color: #ffe3a0; font-size: 1.08rem; margin-bottom: 6px;" data-term="profileName" data-term-prefix="🪪 召喚機関・">🪪 召喚機関・錬成師証</h2>
 
+    <div class="prof-landscape-split-wrap" style="display: contents;">
+    <div class="prof-landscape-left" style="display: contents;">
     <div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px;">
       <div class="id-license-shell" id="myProfHeroCard" style="margin: 0; padding: 9px 11px;">
         <div class="id-license-topbar" style="margin-bottom: 5px; padding-bottom: 3px;">
@@ -11685,12 +11989,15 @@ const LAYOUT_CFG = {
         <button type="button" class="reincarnate-btn" id="openReincarnateBtn" style="display: none; width: 100%; margin-top: 6px; padding: 6px 10px; font-size: 0.76rem;">✨ 上限到達！転生して星ランクUP ✨</button>
       </div>
 
-      <div class="prof-switch-tabs" id="profSwitchTabs">
+    </div>
+    </div>
+
+    <div class="prof-landscape-right" style="display: contents;">
+      <div class="prof-switch-tabs" id="profSwitchTabs" style="margin-bottom: 6px;">
         <button type="button" class="prof-tab-btn active" data-proftab="battle">戦力・編成</button>
         <button type="button" class="prof-tab-btn" data-proftab="record">戦績・称号</button>
         <button type="button" class="prof-tab-btn" data-proftab="color">プレート色</button>
       </div>
-    </div>
 
     <div class="profile-tab-viewport">
       <div class="prof-tab-pane active" id="profPane-battle">
@@ -11879,6 +12186,9 @@ const LAYOUT_CFG = {
           <button type="button" class="badge-color-dot dot-singularity" data-theme="theme-singularity"></button>
         </div>
       </div>
+    </div>
+
+    </div>
     </div>
 
     <!-- 下部アクション（画面下部に常時固定） -->
@@ -12443,24 +12753,37 @@ function updateFanfareVolume(volScale) {
 }
 
 function ensureSlotAudioCtx() {
+  const isApkEnv = document.documentElement.classList.contains('is-android-apk') || /NogaminAPK/i.test(navigator.userAgent || '');
   if (!bgmAudioCtx) {
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-    try {
-      bgmAudioCtx = new AudioCtxClass({ latencyHint: 'playback' });
-    } catch (e) {
-      bgmAudioCtx = new AudioCtxClass();
+    if (isApkEnv) {
+      try {
+        bgmAudioCtx = new AudioCtxClass({ latencyHint: 'playback', sampleRate: 48000 });
+      } catch (e1) {
+        try {
+          bgmAudioCtx = new AudioCtxClass({ latencyHint: 'playback' });
+        } catch (e2) {
+          bgmAudioCtx = new AudioCtxClass();
+        }
+      }
+    } else {
+      try {
+        bgmAudioCtx = new AudioCtxClass({ latencyHint: 'playback' });
+      } catch (e) {
+        bgmAudioCtx = new AudioCtxClass();
+      }
     }
   }
-  if (bgmAudioCtx.state === 'suspended') {
-    bgmAudioCtx.resume();
+  if (bgmAudioCtx.state === 'suspended' || bgmAudioCtx.state === 'interrupted') {
+    bgmAudioCtx.resume().catch(() => {});
   }
   if (!slotMasterComp) {
     slotMasterComp = bgmAudioCtx.createDynamicsCompressor();
     slotMasterComp.threshold.value = -15;
     slotMasterComp.knee.value = 12;
     slotMasterComp.ratio.value = 7;
-    slotMasterComp.attack.value = 0.0015;
-    slotMasterComp.release.value = 0.14;
+    slotMasterComp.attack.value = isApkEnv ? 0.004 : 0.0015;
+    slotMasterComp.release.value = isApkEnv ? 0.16 : 0.14;
     const finalOut = typeof window.getGlobalMasteringDestination === 'function'
       ? window.getGlobalMasteringDestination(bgmAudioCtx)
       : bgmAudioCtx.destination;
@@ -18813,6 +19136,9 @@ window.playCathedralChoirNote = playCathedralChoirNote;
       return this[i];
     };
   }
+  window.isAndroidApkDevice = function() {
+    return document.documentElement.classList.contains('is-android-apk') || /NogaminAPK/i.test(navigator.userAgent || '');
+  };
   window.isIosOrIpadOsDevice = function() {
     const ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod/i.test(ua)) return true;
@@ -19511,15 +19837,16 @@ function killAllRtSources() {
 
 // MP3特有の前後無音パディング・エンコーダ遅延・フェード無音をRMS窓＋ゼロクロスで高精度カット
 function detectSeamlessLoopBounds(audioBuf) {
+  const isApk = typeof window.isAndroidApkDevice === 'function' && window.isAndroidApkDevice();
   const chCount = audioBuf.numberOfChannels || 1;
   const ch0 = audioBuf.getChannelData(0);
   const ch1 = chCount > 1 ? audioBuf.getChannelData(1) : ch0;
   const len = ch0.length;
   const sr = audioBuf.sampleRate || 44100;
-  const winSize = Math.max(32, Math.floor(sr * 0.004));
-  const stepSize = Math.max(64, Math.floor(sr * 0.012));
-  const maxHeadScan = Math.min(len - winSize, Math.floor(sr * 3.0));
-  const minTailScan = Math.max(winSize, len - Math.floor(sr * 4.0));
+  const winSize = Math.max(32, Math.floor(sr * (isApk ? 0.008 : 0.004)));
+  const stepSize = Math.max(64, Math.floor(sr * (isApk ? 0.024 : 0.012)));
+  const maxHeadScan = Math.min(len - winSize, Math.floor(sr * (isApk ? 2.2 : 3.0)));
+  const minTailScan = Math.max(winSize, len - Math.floor(sr * (isApk ? 2.8 : 4.0)));
   const rmsThreshold = 0.016;
   let startIdx = 0;
   let endIdx = len - 1;
@@ -20103,8 +20430,18 @@ window.playCachedBattleSeMp3 = function(seType, volScale = 1.0, rateScale = 1.0)
       queueStarted = false;
       return;
     }
-    if ((performance.now() - lastTouchBusyAt) < 480) {
-      setTimeout(() => scheduleNextItem(tasks, index), 350);
+    const isApkBusyWithBgm = (typeof window.isAndroidApkDevice === 'function' && window.isAndroidApkDevice()) && (
+      _sharedAudioPending.size > 0 ||
+      !!(typeof isBgmPlaying !== 'undefined' && isBgmPlaying) ||
+      !!window._storyBgmSource ||
+      !!window._storyBgmLoading ||
+      (typeof arenaActiveSources !== 'undefined' && arenaActiveSources.length > 0) ||
+      (typeof raidActiveSources !== 'undefined' && raidActiveSources.length > 0) ||
+      (typeof rtActiveSources !== 'undefined' && rtActiveSources.length > 0) ||
+      (typeof guildActiveSources !== 'undefined' && guildActiveSources.length > 0)
+    );
+    if ((performance.now() - lastTouchBusyAt) < 480 || isApkBusyWithBgm) {
+      setTimeout(() => scheduleNextItem(tasks, index), isApkBusyWithBgm ? 900 : 350);
       return;
     }
     const task = tasks.at(index);
@@ -20148,11 +20485,14 @@ window.playCachedBattleSeMp3 = function(seType, volScale = 1.0, rateScale = 1.0)
         tasks.push({ url: BATTLE_SE_MP3_URLS[k], isBgm: false, needLoop: false });
       }
     }
-    if (BGM_MP3_URLS.story_menu)  tasks.push({ url: BGM_MP3_URLS.story_menu,  isBgm: true, needLoop: true });
-    if (BGM_MP3_URLS.story_daily) tasks.push({ url: BGM_MP3_URLS.story_daily, isBgm: true, needLoop: true });
-    if (BGM_MP3_URLS.guild)       tasks.push({ url: BGM_MP3_URLS.guild,       isBgm: true, needLoop: true });
-    if (BGM_MP3_URLS.arena)       tasks.push({ url: BGM_MP3_URLS.arena,       isBgm: true, needLoop: true });
-    if (BGM_MP3_URLS.raid)        tasks.push({ url: BGM_MP3_URLS.raid,        isBgm: true, needLoop: true });
+    const isApkPreload = typeof window.isAndroidApkDevice === 'function' && window.isAndroidApkDevice();
+    if (!isApkPreload) {
+      if (BGM_MP3_URLS.story_menu)  tasks.push({ url: BGM_MP3_URLS.story_menu,  isBgm: true, needLoop: true });
+      if (BGM_MP3_URLS.story_daily) tasks.push({ url: BGM_MP3_URLS.story_daily, isBgm: true, needLoop: true });
+      if (BGM_MP3_URLS.guild)       tasks.push({ url: BGM_MP3_URLS.guild,       isBgm: true, needLoop: true });
+      if (BGM_MP3_URLS.arena)       tasks.push({ url: BGM_MP3_URLS.arena,       isBgm: true, needLoop: true });
+      if (BGM_MP3_URLS.raid)        tasks.push({ url: BGM_MP3_URLS.raid,        isBgm: true, needLoop: true });
+    }
 
     setTimeout(() => scheduleNextItem(tasks, 0), 500);
   };
@@ -20266,12 +20606,397 @@ window.buildProSpatialIrBuffer = function(ctx) {
   return buf;
 };
 
-window.getGlobalMasteringDestination = function(ctx) {
+window._hasAnyHeavyProAudioEffectActive = function() {
+  if (typeof window.isAnalogAudioEnabled === 'function' && window.isAnalogAudioEnabled()) return true;
+  if (typeof window.is16BitAudioEnabled === 'function' && window.is16BitAudioEnabled()) return true;
+  const t = window._customAudioTuning || {};
+  return Boolean(
+    Number(t.tube) || Number(t.exc) || Number(t.lofi) || Number(t.wow) ||
+    Number(t.vinyl) || Number(t.hiss) || Number(t.dropout)
+  );
+};
+
+window.upgradeApkLiteMasterBusIfNeeded = function() {
+  if (!(typeof window.isAndroidApkDevice === 'function' && window.isAndroidApkDevice())) return;
+  if (!window._hasAnyHeavyProAudioEffectActive()) return;
+  const mode = window._globalAudioProfileMode || 'wide';
+  const cached = window._globalMasterBusCache && Reflect.get(window._globalMasterBusCache, mode);
+  if (!cached || !cached._isApkLiteBus || !cached.ctx) return;
+  const ctx = cached.ctx;
+  if (cached._dispose) cached._dispose();
+  delete window._globalMasterBusCache[mode];
+  const fullIn = window.getGlobalMasteringDestination(ctx, true);
+  if (typeof slotMasterComp !== 'undefined' && slotMasterComp) {
+    try { slotMasterComp.disconnect(); slotMasterComp.connect(fullIn); } catch (e) {}
+  }
+  if (typeof bgmGainNode !== 'undefined' && bgmGainNode) {
+    try { bgmGainNode.disconnect(); bgmGainNode.connect(fullIn); } catch (e) {}
+  }
+  if (window._mp3BgmReverbBus && window._mp3BgmReverbCtx === ctx && window._mp3BgmReverbBus._reconnectOut) {
+    try { window._mp3BgmReverbBus._reconnectOut(fullIn); } catch (e) {}
+  }
+  if (typeof window.reconnectCustomTapeMasterBus === 'function') {
+    window.reconnectCustomTapeMasterBus();
+  }
+};
+
+window.buildApkOptimizedProMasterBus = function(ctx, mode) {
+  const now = ctx.currentTime;
+  const mainInput = ctx.createGain();
+  mainInput.gain.setValueAtTime(1.0, now);
+
+  const bit16Mode = (typeof window.get16BitAudioMode === 'function') ? window.get16BitAudioMode() : 'off';
+  const isAnalogOn = !!(typeof window.isAnalogAudioEnabled === 'function' && window.isAnalogAudioEnabled());
+
+  const bit16DryGain = ctx.createGain();
+  const sfcWetGain = ctx.createGain();
+  const mdWetGain = ctx.createGain();
+  bit16DryGain.gain.setValueAtTime(bit16Mode === 'off' ? 1.0 : 0.0, now);
+  sfcWetGain.gain.setValueAtTime(bit16Mode === 'sfc' ? 0.88 : 0.0, now);
+  mdWetGain.gain.setValueAtTime(bit16Mode === 'md' ? 0.86 : 0.0, now);
+
+  const spcLp = ctx.createBiquadFilter();
+  spcLp.type = 'lowpass';
+  spcLp.frequency.setValueAtTime(8400, now);
+  spcLp.Q.setValueAtTime(1.1, now);
+
+  const ymPeak = ctx.createBiquadFilter();
+  ymPeak.type = 'peaking';
+  ymPeak.frequency.setValueAtTime(2650, now);
+  ymPeak.Q.setValueAtTime(1.4, now);
+  ymPeak.gain.setValueAtTime(4.2, now);
+
+  const post16BitNode = ctx.createGain();
+  post16BitNode.gain.setValueAtTime(1.0, now);
+  mainInput.connect(bit16DryGain);
+  bit16DryGain.connect(post16BitNode);
+  mainInput.connect(spcLp);
+  spcLp.connect(sfcWetGain);
+  sfcWetGain.connect(post16BitNode);
+  mainInput.connect(ymPeak);
+  ymPeak.connect(mdWetGain);
+  mdWetGain.connect(post16BitNode);
+
+  const inGain = ctx.createGain();
+  inGain.gain.setValueAtTime(0.58, now);
+
+  const analogDryGain = ctx.createGain();
+  const analogWetGain = ctx.createGain();
+  analogDryGain.gain.setValueAtTime(isAnalogOn ? 0.0 : 1.0, now);
+  analogWetGain.gain.setValueAtTime(isAnalogOn ? 0.78 : 0.0, now);
+
+  const analogWarmPeak = ctx.createBiquadFilter();
+  analogWarmPeak.type = 'peaking';
+  analogWarmPeak.frequency.setValueAtTime(145, now);
+  analogWarmPeak.Q.setValueAtTime(0.85, now);
+  analogWarmPeak.gain.setValueAtTime(3.4, now);
+
+  const analogHeadLp = ctx.createBiquadFilter();
+  analogHeadLp.type = 'lowpass';
+  analogHeadLp.frequency.setValueAtTime(12800, now);
+
+  const sharedCurve = new Float32Array(128);
+  for (let i = 0; i < 128; i++) {
+    const x = (i * 2) / 127 - 1;
+    sharedCurve[i] = Math.tanh(x * 2.15) * 0.86 + (x * x * 0.14);
+  }
+  const analogShaper = ctx.createWaveShaper();
+  analogShaper.curve = sharedCurve;
+
+  post16BitNode.connect(analogDryGain);
+  analogDryGain.connect(inGain);
+  post16BitNode.connect(analogWarmPeak);
+  analogWarmPeak.connect(analogShaper);
+  analogShaper.connect(analogHeadLp);
+  analogHeadLp.connect(analogWetGain);
+  analogWetGain.connect(inGain);
+
+  const sr = ctx.sampleRate || 48000;
+  const noiseLen = Math.floor(sr * 1.5);
+  const noiseBuf = ctx.createBuffer(1, noiseLen, sr);
+  const nd = noiseBuf.getChannelData(0);
+  let b0 = 0;
+  for (let i = 0; i < noiseLen; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.985 * b0 + w * 0.04;
+    const pop = Math.random() < 0.00045 ? (Math.random() < 0.5 ? 0.42 : -0.42) : 0;
+    nd[i] = b0 + pop;
+  }
+  const sharedNoiseSrc = ctx.createBufferSource();
+  sharedNoiseSrc.buffer = noiseBuf;
+  sharedNoiseSrc.loop = true;
+  const vinylGain = ctx.createGain();
+  const hissGain = ctx.createGain();
+  vinylGain.gain.setValueAtTime(0.0, now);
+  hissGain.gain.setValueAtTime(0.0, now);
+  sharedNoiseSrc.connect(vinylGain);
+  sharedNoiseSrc.connect(hissGain);
+  sharedNoiseSrc.start(now);
+
+  const subShelf = ctx.createBiquadFilter();
+  subShelf.type = 'lowshelf';
+  subShelf.frequency.setValueAtTime(64, now);
+  const baseSubDb = (mode === 'speaker') ? 2.4 : ((mode === 'pure') ? 0.0 : 1.4);
+  subShelf.gain.setValueAtTime(baseSubDb, now);
+
+  const bassBodyPeak = ctx.createBiquadFilter();
+  bassBodyPeak.type = 'peaking';
+  bassBodyPeak.frequency.setValueAtTime(112, now);
+  bassBodyPeak.Q.setValueAtTime(1.05, now);
+
+  const mudCut = ctx.createBiquadFilter();
+  mudCut.type = 'peaking';
+  mudCut.frequency.setValueAtTime(260, now);
+  mudCut.Q.setValueAtTime(0.95, now);
+  const baseMudDb = (mode === 'pure') ? -0.4 : -2.2;
+  mudCut.gain.setValueAtTime(baseMudDb, now);
+
+  const vocalPeak = ctx.createBiquadFilter();
+  vocalPeak.type = 'peaking';
+  vocalPeak.frequency.setValueAtTime(1150, now);
+  vocalPeak.Q.setValueAtTime(0.95, now);
+
+  const clarityPeak = ctx.createBiquadFilter();
+  clarityPeak.type = 'peaking';
+  clarityPeak.frequency.setValueAtTime(3400, now);
+  clarityPeak.Q.setValueAtTime(0.85, now);
+  const baseClarDb = (mode === 'speaker') ? 3.6 : ((mode === 'pure') ? 0.3 : 1.8);
+  clarityPeak.gain.setValueAtTime(baseClarDb, now);
+
+  const airShelf = ctx.createBiquadFilter();
+  airShelf.type = 'highshelf';
+  airShelf.frequency.setValueAtTime(11500, now);
+  const baseAirDb = (mode === 'speaker') ? 2.4 : ((mode === 'pure') ? 0.4 : 1.5);
+  airShelf.gain.setValueAtTime(baseAirDb, now);
+
+  const lofiLp = ctx.createBiquadFilter();
+  lofiLp.type = 'lowpass';
+  lofiLp.frequency.setValueAtTime(20000, now);
+
+  const tubeDryGain = ctx.createGain();
+  const tubeWetGain = ctx.createGain();
+  tubeDryGain.gain.setValueAtTime(1.0, now);
+  tubeWetGain.gain.setValueAtTime(0.0, now);
+  const tubeShaper = ctx.createWaveShaper();
+  tubeShaper.curve = sharedCurve;
+
+  const maximGain = ctx.createGain();
+  maximGain.gain.setValueAtTime(1.0, now);
+
+  const limiter = ctx.createDynamicsCompressor();
+  const baseThresh = (mode === 'speaker') ? -14 : -9;
+  const baseAttack = (mode === 'speaker') ? 0.006 : 0.010;
+  limiter.threshold.setValueAtTime(baseThresh, now);
+  limiter.knee.setValueAtTime(8, now);
+  limiter.ratio.setValueAtTime((mode === 'speaker') ? 4.0 : 2.8, now);
+  limiter.attack.setValueAtTime(baseAttack, now);
+  limiter.release.setValueAtTime(0.14, now);
+
+  inGain.connect(subShelf);
+  subShelf.connect(bassBodyPeak);
+  bassBodyPeak.connect(mudCut);
+  mudCut.connect(vocalPeak);
+  vocalPeak.connect(clarityPeak);
+  clarityPeak.connect(airShelf);
+  airShelf.connect(lofiLp);
+  lofiLp.connect(tubeDryGain);
+  lofiLp.connect(tubeShaper);
+  tubeShaper.connect(tubeWetGain);
+  tubeDryGain.connect(maximGain);
+  tubeWetGain.connect(maximGain);
+  vinylGain.connect(maximGain);
+  hissGain.connect(maximGain);
+  maximGain.connect(limiter);
+
+  if (!ctx._sharedCyberAnalyser && typeof ctx.createAnalyser === 'function') {
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.minDecibels = -78;
+    analyser.maxDecibels = -14;
+    analyser.smoothingTimeConstant = 0.72;
+    ctx._sharedCyberAnalyser = analyser;
+    if (typeof ctx.createChannelSplitter === 'function') {
+      const vuSplit = ctx.createChannelSplitter(2);
+      const analyserL = ctx.createAnalyser();
+      const analyserR = ctx.createAnalyser();
+      analyserL.fftSize = 32;
+      analyserR.fftSize = 32;
+      analyserL.smoothingTimeConstant = 0.65;
+      analyserR.smoothingTimeConstant = 0.65;
+      vuSplit.connect(analyserL, 0);
+      vuSplit.connect(analyserR, 1);
+      ctx._sharedVuSplitter = vuSplit;
+      ctx._sharedVuAnalyserL = analyserL;
+      ctx._sharedVuAnalyserR = analyserR;
+    }
+  }
+  if (ctx._sharedCyberAnalyser) maximGain.connect(ctx._sharedCyberAnalyser);
+  if (ctx._sharedVuSplitter) maximGain.connect(ctx._sharedVuSplitter);
+  limiter.connect(ctx.destination);
+
+  const dummyGain = ctx.createGain();
+  const dummyFilt = ctx.createBiquadFilter();
+  const busEntry = {
+    _isApkOptimizedFullBus: true,
+    ctx: ctx,
+    input: mainInput,
+    cleanInput: inGain,
+    bit16DryGain: bit16DryGain,
+    sfcWetGain: sfcWetGain,
+    mdWetGain: mdWetGain,
+    analogDryGain: analogDryGain,
+    analogWetGain: analogWetGain,
+    subShelf: subShelf,
+    bassBodyPeak: bassBodyPeak,
+    mudCut: mudCut,
+    vocalPeak: vocalPeak,
+    harmonicGain: dummyGain,
+    clarityPeak: clarityPeak,
+    airShelf: airShelf,
+    lofiLp: lofiLp,
+    vinylGain: vinylGain,
+    hissGain: hissGain,
+    dropoutLevel: 0,
+    tubeDryGain: tubeDryGain,
+    tubeWetGain: tubeWetGain,
+    proExcGain: dummyGain,
+    maximGain: maximGain,
+    satDryGain: dummyGain,
+    satWetGain: dummyGain,
+    sideMonoHp: dummyFilt,
+    sideAirShelf: dummyFilt,
+    sideWidthGain: dummyGain,
+    crossGainL: dummyGain,
+    crossGainR: dummyGain,
+    erGain: dummyGain,
+    revGain: dummyGain,
+    limiter: limiter,
+    baseSubDb: baseSubDb,
+    baseMudDb: baseMudDb,
+    baseHarm: 0,
+    baseClarDb: baseClarDb,
+    baseAirDb: baseAirDb,
+    baseSatWet: 0,
+    baseMonoHz: 80,
+    baseSideAirDb: 1.5,
+    baseSideWidth: 1.0,
+    baseCross: 0,
+    baseErGain: 0,
+    baseRevGain: 0,
+    baseThresh: baseThresh,
+    baseAttack: baseAttack,
+    _dispose: function() {
+      try { sharedNoiseSrc.loop = false; sharedNoiseSrc.stop(); sharedNoiseSrc.disconnect(); } catch (e) {}
+      try { mainInput.disconnect(); inGain.disconnect(); limiter.disconnect(); } catch (e) {}
+    }
+  };
+  Reflect.set(window._globalMasterBusCache, mode, busEntry);
+  if (typeof window.applyCustomAudioTuning === 'function') {
+    window.applyCustomAudioTuning();
+  }
+  return mainInput;
+};
+
+window.getGlobalMasteringDestination = function(ctx, forceFullChain = false) {
   if (!ctx) return null;
   const mode = window._globalAudioProfileMode || 'wide';
   const cached = Reflect.get(window._globalMasterBusCache, mode);
   if (cached && cached.ctx === ctx) {
     return cached.input;
+  }
+
+  const isApkDevice = typeof window.isAndroidApkDevice === 'function' && window.isAndroidApkDevice();
+  if (isApkDevice && (forceFullChain || window._hasAnyHeavyProAudioEffectActive())) {
+    return window.buildApkOptimizedProMasterBus(ctx, mode);
+  }
+
+  const isApkLite = !forceFullChain && isApkDevice && !window._hasAnyHeavyProAudioEffectActive();
+  if (isApkLite) {
+    const nowL = ctx.currentTime;
+    const inGainL = ctx.createGain();
+    inGainL.gain.setValueAtTime(0.62, nowL);
+    const subShelfL = ctx.createBiquadFilter();
+    subShelfL.type = 'lowshelf';
+    subShelfL.frequency.setValueAtTime(68, nowL);
+    const baseSubDbL = (mode === 'speaker') ? 2.4 : ((mode === 'pure') ? 0.0 : 1.4);
+    subShelfL.gain.setValueAtTime(baseSubDbL, nowL);
+    const mudCutL = ctx.createBiquadFilter();
+    mudCutL.type = 'peaking';
+    mudCutL.frequency.setValueAtTime(260, nowL);
+    mudCutL.Q.setValueAtTime(0.95, nowL);
+    const baseMudDbL = (mode === 'pure') ? -0.4 : -2.2;
+    mudCutL.gain.setValueAtTime(baseMudDbL, nowL);
+    const clarityPeakL = ctx.createBiquadFilter();
+    clarityPeakL.type = 'peaking';
+    clarityPeakL.frequency.setValueAtTime(3400, nowL);
+    clarityPeakL.Q.setValueAtTime(0.85, nowL);
+    const baseClarDbL = (mode === 'speaker') ? 3.6 : ((mode === 'pure') ? 0.3 : 1.8);
+    clarityPeakL.gain.setValueAtTime(baseClarDbL, nowL);
+    const airShelfL = ctx.createBiquadFilter();
+    airShelfL.type = 'highshelf';
+    airShelfL.frequency.setValueAtTime(11500, nowL);
+    const baseAirDbL = (mode === 'speaker') ? 2.4 : ((mode === 'pure') ? 0.4 : 1.5);
+    airShelfL.gain.setValueAtTime(baseAirDbL, nowL);
+    const limiterL = ctx.createDynamicsCompressor();
+    const baseThreshL = (mode === 'speaker') ? -14 : -9;
+    const baseAttackL = (mode === 'speaker') ? 0.006 : 0.010;
+    limiterL.threshold.setValueAtTime(baseThreshL, nowL);
+    limiterL.knee.setValueAtTime(8, nowL);
+    limiterL.ratio.setValueAtTime((mode === 'speaker') ? 4.0 : 2.8, nowL);
+    limiterL.attack.setValueAtTime(baseAttackL, nowL);
+    limiterL.release.setValueAtTime(0.14, nowL);
+    inGainL.connect(subShelfL);
+    subShelfL.connect(mudCutL);
+    mudCutL.connect(clarityPeakL);
+    clarityPeakL.connect(airShelfL);
+    airShelfL.connect(limiterL);
+    if (!ctx._sharedCyberAnalyser && typeof ctx.createAnalyser === 'function') {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.minDecibels = -78;
+      analyser.maxDecibels = -14;
+      analyser.smoothingTimeConstant = 0.72;
+      ctx._sharedCyberAnalyser = analyser;
+      if (typeof ctx.createChannelSplitter === 'function') {
+        const vuSplit = ctx.createChannelSplitter(2);
+        const analyserL = ctx.createAnalyser();
+        const analyserR = ctx.createAnalyser();
+        analyserL.fftSize = 32;
+        analyserR.fftSize = 32;
+        analyserL.smoothingTimeConstant = 0.65;
+        analyserR.smoothingTimeConstant = 0.65;
+        vuSplit.connect(analyserL, 0);
+        vuSplit.connect(analyserR, 1);
+        ctx._sharedVuSplitter = vuSplit;
+        ctx._sharedVuAnalyserL = analyserL;
+        ctx._sharedVuAnalyserR = analyserR;
+      }
+    }
+    if (ctx._sharedCyberAnalyser) airShelfL.connect(ctx._sharedCyberAnalyser);
+    if (ctx._sharedVuSplitter) airShelfL.connect(ctx._sharedVuSplitter);
+    limiterL.connect(ctx.destination);
+    const liteEntry = {
+      _isApkLiteBus: true,
+      ctx: ctx,
+      input: inGainL,
+      cleanInput: inGainL,
+      subShelf: subShelfL,
+      mudCut: mudCutL,
+      clarityPeak: clarityPeakL,
+      airShelf: airShelfL,
+      limiter: limiterL,
+      baseSubDb: baseSubDbL,
+      baseMudDb: baseMudDbL,
+      baseClarDb: baseClarDbL,
+      baseAirDb: baseAirDbL,
+      baseThresh: baseThreshL,
+      baseAttack: baseAttackL,
+      _dispose: function() {
+        try { inGainL.disconnect(); subShelfL.disconnect(); mudCutL.disconnect(); clarityPeakL.disconnect(); airShelfL.disconnect(); limiterL.disconnect(); } catch (e) {}
+      }
+    };
+    Reflect.set(window._globalMasterBusCache, mode, liteEntry);
+    return inGainL;
   }
 
   const now = ctx.currentTime;
@@ -21082,6 +21807,9 @@ window.set16BitAudioMode = function(nextMode, skipToast = false) {
   const mode = (nextMode === 'sfc' || nextMode === 'md') ? nextMode : 'off';
   localStorage.setItem('nogamin_16bit_mode', mode);
   localStorage.setItem('nogamin_16bit_audio', mode !== 'off' ? 'true' : 'false');
+  if (mode !== 'off' && typeof window.upgradeApkLiteMasterBusIfNeeded === 'function') {
+    window.upgradeApkLiteMasterBusIfNeeded();
+  }
   try {
     if (window._globalMasterBusCache) {
       Object.values(window._globalMasterBusCache).forEach(b => {
@@ -21130,6 +21858,9 @@ window.isAnalogAudioEnabled = function() {
 window.setAnalogAudioEnabled = function(enabled, skipToast = false) {
   const isOn = !!enabled;
   localStorage.setItem('nogamin_analog_audio', isOn ? 'true' : 'false');
+  if (isOn && typeof window.upgradeApkLiteMasterBusIfNeeded === 'function') {
+    window.upgradeApkLiteMasterBusIfNeeded();
+  }
   try {
     if (window._globalMasterBusCache) {
       Object.values(window._globalMasterBusCache).forEach(b => {
@@ -21220,9 +21951,28 @@ window.setAnalogAudioEnabled = function(enabled, skipToast = false) {
 };
 
 window.applyCustomAudioTuning = function() {
+  if (typeof window.upgradeApkLiteMasterBusIfNeeded === 'function') {
+    window.upgradeApkLiteMasterBusIfNeeded();
+  }
   const mode = window._globalAudioProfileMode || 'wide';
   const entry = Reflect.get(window._globalMasterBusCache, mode);
   if (!entry || !entry.ctx) return;
+  if (entry._isApkLiteBus) {
+    const tL = Object.assign(window.getDefaultProAudioTuning(), window._customAudioTuning || {});
+    const nowL = entry.ctx.currentTime;
+    const isSrL = !!document.getElementById('soundRoomModal')?.classList.contains('open');
+    const bSubL = isSrL ? 0.0 : entry.baseSubDb;
+    const bMudL = isSrL ? 0.0 : entry.baseMudDb;
+    const bClarL = isSrL ? 0.0 : entry.baseClarDb;
+    const bAirL = isSrL ? 0.0 : entry.baseAirDb;
+    try {
+      entry.subShelf.gain.setTargetAtTime(Math.max(-9, Math.min(10.5, bSubL + (Number(tL.sub) || 0) * 0.90)), nowL, 0.03);
+      entry.mudCut.gain.setTargetAtTime(Math.max(-11.5, Math.min(6.5, bMudL - (Number(tL.mud) || 0) * 0.85)), nowL, 0.03);
+      entry.clarityPeak.gain.setTargetAtTime(Math.max(-8, Math.min(10.5, bClarL + (Number(tL.clarity) || 0) * 0.85)), nowL, 0.03);
+      entry.airShelf.gain.setTargetAtTime(Math.max(-8, Math.min(10.5, bAirL + (Number(tL.air) || 0) * 0.85)), nowL, 0.03);
+    } catch (e) {}
+    return;
+  }
   const t = Object.assign(window.getDefaultProAudioTuning(), window._customAudioTuning || {});
   const now = entry.ctx.currentTime;
   const subStep   = Number(t.sub) || 0;
@@ -21299,7 +22049,9 @@ window.applyCustomAudioTuning = function() {
     }
     if (entry.vinylGain) {
       const vScale = typeof window.getBgmVolumeScale === 'function' ? window.getBgmVolumeScale() : 1.0;
-      const targetVinyl = (isSrActive && vinylStep > 0) ? Math.min(0.45, vinylStep * 0.024 * Math.max(0.25, vScale)) : 0.0;
+      const analogBaseV = (entry._isApkOptimizedFullBus && isAnalogOn) ? 0.12 : 0.0;
+      const sliderV = (isSrActive && vinylStep > 0) ? Math.min(0.45, vinylStep * 0.024 * Math.max(0.25, vScale)) : 0.0;
+      const targetVinyl = Math.max(analogBaseV * Math.max(0.25, vScale), sliderV);
       entry.vinylGain.gain.setTargetAtTime(targetVinyl, now, 0.04);
     }
     if (entry.hissGain) {
@@ -23810,35 +24562,36 @@ window.adminStopFishingAudioTest = function() {
 };
 
 window.STORY_BGM_MASTER = {
-  daily:                 { label: '日常・コミカル',               url: BGM_MP3_URLS.story_daily || '' },
-  crisis:                { label: '緊迫・シリアス',               url: BGM_MP3_URLS.story_crisis || '' },
-  sad:                   { label: '哀愁・感動',                   url: BGM_MP3_URLS.story_sad || '' },
+  daily:                 { label: '日常・コミカル',              url: BGM_MP3_URLS.story_daily || '' },
+  crisis:                { label: '緊迫・シリアス',              url: BGM_MP3_URLS.story_crisis || '' },
+  sad:                   { label: '哀愁・感動',                 url: BGM_MP3_URLS.story_sad || '' },
+  sad2:                  { label: '哀愁・静寂（0.9倍速）',        url: BGM_MP3_URLS.story_daily || '', rate: 0.9 },
   story_menu:            { label: '1. ストーリー選択',            url: BGM_MP3_URLS.story_menu || '' },
-  arcade:                { label: '2. 地下遊戯場',                url: '' },
+  arcade:                { label: '2. 地下遊戯場',               url: '' },
   shop:                  { label: '3. ショップ・交換所',          url: '' },
   battle:                { label: '通常ストーリー戦',             url: BGM_MP3_URLS.realtime || '' },
   battle_prep:           { label: '出撃準備・作戦会議',           url: '' },
-  mid_boss:              { label: '4. 通常ボス戦',                url: BGM_MP3_URLS.mid_boss || '' },
+  mid_boss:              { label: '4. 通常ボス戦',               url: BGM_MP3_URLS.mid_boss || '' },
   raid_boss:             { label: '4.5. 7大ドラゴン・レイド戦',    url: BGM_MP3_URLS.raid || '' },
   final_boss:            { label: '5. 最終決戦・創世神',          url: BGM_MP3_URLS.final_boss || '' },
   heroic_boss:           { label: '6. 7大ドラゴン・決戦',         url: BGM_MP3_URLS.heroic_boss || '' },
   transcend_boss:        { label: '12. 神超越・絶対絶望戦',       url: BGM_MP3_URLS.transcend_boss || '' },
   abyss_boss:            { label: '13. 恐怖の13・無限深淵EX',     url: BGM_MP3_URLS.abyss_boss || '' },
-  apocalypse_boss:       { label: '14. 終焉の黙示録・裏ラスボス', url: BGM_MP3_URLS.apocalypse_boss || '' },
+  apocalypse_boss:       { label: '14. 終焉の黙示録・裏ラスボス',  url: BGM_MP3_URLS.apocalypse_boss || '' },
   imperial_boss:         { label: '15. 覇王戴冠の黙示録',         url: BGM_MP3_URLS.imperial_boss || '' },
-  ending_roll:           { label: '15. エンドロール・オルゴール', url: BGM_MP3_URLS.ending_roll || '' },
-  story_ep_start:        { label: '7. エピソード開幕',            url: '', oneShot: true },
-  battle_encounter:      { label: '8. 通常戦闘突入',              url: '', oneShot: true },
-  boss_intro_mid:        { label: '9. 通常ボス突入',              url: '', oneShot: true },
-  boss_intro_heroic:     { label: '10. 強敵決戦突入',             url: '', oneShot: true },
-  boss_intro_god:        { label: '11. 創世神GOD突入',            url: '', oneShot: true },
-  boss_intro_transcend:  { label: '12. 神超越突入',               url: '', oneShot: true },
-  boss_intro_abyss:      { label: '13. 恐怖の13突入',             url: '', oneShot: true },
+  ending_roll:           { label: '15. エンドロール・オルゴール',  url: BGM_MP3_URLS.ending_roll || '' },
+  story_ep_start:        { label: '7. エピソード開幕',           url: '', oneShot: true },
+  battle_encounter:      { label: '8. 通常戦闘突入',             url: '', oneShot: true },
+  boss_intro_mid:        { label: '9. 通常ボス突入',             url: '', oneShot: true },
+  boss_intro_heroic:     { label: '10. 強敵決戦突入',            url: '', oneShot: true },
+  boss_intro_god:        { label: '11. 創世神GOD突入',           url: '', oneShot: true },
+  boss_intro_transcend:  { label: '12. 神超越突入',              url: '', oneShot: true },
+  boss_intro_abyss:      { label: '13. 恐怖の13突入',            url: '', oneShot: true },
   boss_intro_apocalypse: { label: '14. 終焉の黙示録突入',         url: BGM_MP3_URLS.apocalypse_intro || '', oneShot: true },
-  boss_intro_imperial:   { label: '15. 覇王戴冠突入',             url: BGM_MP3_URLS.imperial_intro || '', oneShot: true },
-  v_normal:              { label: '12. 通常勝利',                 url: '', oneShot: true },
-  v_boss:                { label: '13. ボス勝利',                 url: BGM_MP3_URLS.v_god_victory || '', oneShot: true },
-  v_god:                 { label: '14. 創世神・超ボス勝利',       url: BGM_MP3_URLS.v_god_victory || '', oneShot: true }
+  boss_intro_imperial:   { label: '15. 覇王戴冠突入',            url: BGM_MP3_URLS.imperial_intro || '', oneShot: true },
+  v_normal:              { label: '12. 通常勝利',                url: '', oneShot: true },
+  v_boss:                { label: '13. ボス勝利',                url: BGM_MP3_URLS.v_god_victory || '', oneShot: true },
+  v_god:                 { label: '14. 創世神・超ボス勝利',        url: BGM_MP3_URLS.v_god_victory || '', oneShot: true }
 };
 
 window._storyBgmBus = null;
@@ -23931,7 +24684,7 @@ window.stopStoryBgm = function(fadeOutSec = 0.22) {
 
 window.playStoryBgm = async function(bgmKey) {
   const rawKey = String(bgmKey || '').trim().toLowerCase();
-  const BGM_ALIASES = { boss: 'mid_boss', victory: 'v_normal', victory_normal: 'v_normal', victory_boss: 'v_boss', victory_god: 'v_god', victory_super_boss: 'v_god' };
+  const BGM_ALIASES = { boss: 'mid_boss', story_sad2: 'sad2', victory: 'v_normal', victory_normal: 'v_normal', victory_boss: 'v_boss', victory_god: 'v_god', victory_super_boss: 'v_god' };
   const key = BGM_ALIASES[rawKey] || rawKey;
   if (!key || key === 'stop' || key === '無音') { window.stopStoryBgm(); return; }
   if (window._storyBgmMuted) return;
@@ -23944,7 +24697,7 @@ window.playStoryBgm = async function(bgmKey) {
     if (key === 'battle' && typeof window.startRtBattleBgm === 'function') { window.startRtBattleBgm(); return; }
     if (key === 'raid_boss' && typeof window.startRaidTribalBgm === 'function') { window.startRaidTribalBgm(); return; }
     if (typeof window.startModalSceneBgm === 'function') {
-      const SYNTH_KEY_MAP = { v_normal: 'victory_normal', v_boss: 'victory_boss', v_god: 'victory_super_boss', story_daily: 'daily', story_crisis: 'crisis', story_sad: 'sad', apocalypse_intro: 'boss_intro_apocalypse', imperial_intro: 'boss_intro_imperial' };
+      const SYNTH_KEY_MAP = { v_normal: 'victory_normal', v_boss: 'victory_boss', v_god: 'victory_super_boss', story_daily: 'daily', story_crisis: 'crisis', story_sad: 'sad', story_sad2: 'sad', sad2: 'sad', apocalypse_intro: 'boss_intro_apocalypse', imperial_intro: 'boss_intro_imperial' };
       window.startModalSceneBgm(SYNTH_KEY_MAP[key] || key);
       return;
     }
@@ -23984,7 +24737,10 @@ window.playStoryBgm = async function(bgmKey) {
     src.loop = !isOneShot;
     if (!isOneShot) { src.loopStart = finalLoopStart; src.loopEnd = rawLoopEnd; }
     else { src.onended = () => { if (window._storyBgmSource === src) window.stopStoryBgm(0.05); }; }
-    if (typeof window._adminSoundTestPlaybackRate === 'number' && window._adminSoundTestPlaybackRate !== 1.0) src.playbackRate.setValueAtTime(window._adminSoundTestPlaybackRate, ctx.currentTime);
+    const entryRate = (typeof entry.rate === 'number' && entry.rate > 0) ? entry.rate : 1.0;
+    const adminRate = (typeof window._adminSoundTestPlaybackRate === 'number' && window._adminSoundTestPlaybackRate > 0) ? window._adminSoundTestPlaybackRate : 1.0;
+    const finalRate = entryRate * adminRate;
+    if (finalRate !== 1.0) src.playbackRate.setValueAtTime(finalRate, ctx.currentTime);
     src.connect(bus);
     const hasIntroOffset = (key === 'transcend_boss' || key === 'abyss_boss' || key === 'apocalypse_boss' || key === 'imperial_boss');
     src.start(0, (isOneShot || hasIntroOffset) ? 0 : finalLoopStart);
@@ -40632,6 +41388,9 @@ function renderPlayerNameUI() {
   if (saveData.playerName && saveData.playerName.trim() !== '') {
     if (nameText) nameText.textContent = saveData.playerName;
     if (badgeGroup) badgeGroup.style.display = 'inline-flex';
+    if (window._bootIgnitionGateReason && typeof window.completePreBootOnboarding === 'function') {
+      window.completePreBootOnboarding();
+    }
   } else {
     if (badgeGroup) badgeGroup.style.display = 'none';
   }
@@ -45257,35 +46016,34 @@ function sendOnlineHeartbeat() {
           if (Array.isArray(res.godTickers)) renderGodPullTickers(res.godTickers);
 
           if (res.latestUpdateSig) {
-            const cleanSig = String(res.latestUpdateSig).trim();
-            try { localStorage.setItem('nogamin_last_seen_update_sig', cleanSig); } catch (e) {}
+            const histPart = String(res.latestUpdateSig || '').trim();
+            try { localStorage.setItem('nogamin_last_seen_update_sig', histPart); } catch (e) {}
             if (initialUpdateSignature === null) {
-              initialUpdateSignature = cleanSig;
-            } else if (initialUpdateSignature !== cleanSig && !hasPromptedReload) {
+              initialUpdateSignature = histPart;
+            } else if (initialUpdateSignature !== histPart && !hasPromptedReload) {
               if (isRtBusyNow) {
                 window._deferredRtReloadPrompt = true;
               } else {
                 hasPromptedReload = true;
+                try { localStorage.removeItem(MASTER_LOCAL_CACHE_KEY); } catch (e) {}
                 if (autoTimer) stopAutoRoll();
                 const logBox = document.getElementById('forceReloadChangelogBox');
                 const renderChangelogItem = (top) => {
-                  if (!logBox || !top) return;
-                  const ver = top.version ? `[${top.version}] ` : '';
-                  const dt = top.date ? `(${top.date})` : '';
-                  const body = String(top.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
-                  logBox.innerHTML = `<div style="color:#ffe34d; font-weight:900; margin-bottom:3px;">📜 最新アップデート内容 ${ver}${dt}</div><div>${body}</div>`;
+                  if (!logBox) return;
+                  if (top) {
+                    const ver = top.version ? `[${top.version}] ` : '';
+                    const dt = top.date ? `(${top.date})` : '';
+                    const body = String(top.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+                    logBox.innerHTML = `<div style="color:#ffe34d; font-weight:900; margin-bottom:3px;">📜 最新アップデート内容 ${ver}${dt}</div><div>${body}</div>`;
+                  } else {
+                    logBox.innerHTML = `<div style="color:#82f3f0; font-weight:900;">✨ 新しい更新履歴が公開されました！</div>`;
+                  }
                   logBox.style.display = 'block';
                 };
                 if (res.latestUpdateItem) {
                   renderChangelogItem(res.latestUpdateItem);
-                } else if (logBox && typeof google !== 'undefined' && google.script && google.script.run) {
-                  google.script.run
-                    .withSuccessHandler(hRes => {
-                      if (hRes && hRes.success && Array.isArray(hRes.history) && hRes.history.length > 0) {
-                        renderChangelogItem(hRes.history.at(0));
-                      }
-                    })
-                    .getUpdateHistoryData();
+                } else {
+                  renderChangelogItem(null);
                 }
                 document.getElementById('forceReloadModal').classList.add('open');
               }
@@ -45303,7 +46061,15 @@ function sendOnlineHeartbeat() {
 
 // セーブ保護・引き継ぎ呪文処理は other.html へ移動済み
 
-if (typeof google !== 'undefined' && google.script && google.script.run) {
+const isGasDevModeNow = (function() {
+  try {
+    if (/\/dev(?:[?#].*)?$/i.test(String(window.location.href || ''))) return true;
+    if (document.referrer && /\/dev(?:[?#].*)?$/i.test(String(document.referrer))) return true;
+  } catch (e) {}
+  return false;
+})();
+
+if (!isGasDevModeNow && typeof google !== 'undefined' && google.script && google.script.run) {
   google.script.run
     .withSuccessHandler(function(url) {
       const reloadLink = document.getElementById('execReloadBtn');
@@ -45314,7 +46080,20 @@ if (typeof google !== 'undefined' && google.script && google.script.run) {
     .getAppUrl();
 }
 
+let isReloadingNow = false;
 document.getElementById('execReloadBtn').addEventListener('click', function(e) {
+  if (isReloadingNow || this.dataset.locked === '1') {
+    e.preventDefault();
+    return;
+  }
+  isReloadingNow = true;
+  this.dataset.locked = '1';
+  this.style.pointerEvents = 'none';
+  this.style.opacity = '0.5';
+  this.textContent = '🔄 リロード中...';
+  const laterBtn = document.getElementById('laterReloadBtn');
+  if (laterBtn) laterBtn.disabled = true;
+  try { localStorage.removeItem(MASTER_LOCAL_CACHE_KEY); } catch (ce) {}
   if (this.getAttribute('href') === '#') {
     e.preventDefault();
     location.reload();
@@ -45360,6 +46139,17 @@ setInterval(sendOnlineHeartbeat, 30000);
 
 let _preBootOnboardingCompleted = false;
 let _onPreBootOnboardingDone = null;
+
+window.completePreBootOnboarding = function() {
+  if (typeof _onPreBootOnboardingDone === 'function') {
+    const doneCb = _onPreBootOnboardingDone;
+    _onPreBootOnboardingDone = null;
+    doneCb();
+  } else if (!_preBootOnboardingCompleted) {
+    _preBootOnboardingCompleted = true;
+    if (typeof window.setBootIgnitionGate === 'function') window.setBootIgnitionGate(false);
+  }
+};
 
 window.runPreBootOnboardingIfNeeded = function(onDone) {
   if (_preBootOnboardingCompleted || window._bootUpdateHold) {
@@ -46941,11 +47731,13 @@ function startBootMasterLoad() {
           let data = rawRes;
         if (rawRes && rawRes.unchanged && cachedMaster && Array.isArray(cachedMaster.characters)) {
           data = Object.assign({}, cachedMaster, {
+            updateHistory: Array.isArray(rawRes.updateHistory) ? rawRes.updateHistory : cachedMaster.updateHistory,
             maintenance: rawRes.maintenance || cachedMaster.maintenance,
             raidData: rawRes.raidData || cachedMaster.raidData,
             distributions: rawRes.distributions || cachedMaster.distributions
           });
         } else if (data && Array.isArray(data.characters) && data.masterSig) {
+
           try {
             localStorage.setItem(MASTER_LOCAL_CACHE_KEY, JSON.stringify(data));
           } catch (se) {}
@@ -47049,8 +47841,10 @@ function startBootMasterLoad() {
       window.enqueuePostBootTask(() => processAdminDistributions(pendingBootDistributions));
 
     let hasBootUpdateToPrompt = false;
+    let bootHistSig = '';
+    let latestItem = null;
     if (data.updateHistory && data.updateHistory.length > 0) {
-      const latestItem = data.updateHistory.at(0);
+      latestItem = data.updateHistory.at(0);
       if (latestItem && latestItem.version) {
         const latestVer = latestItem.version;
         const verEl = document.getElementById('appVersionText');
@@ -47060,27 +47854,34 @@ function startBootMasterLoad() {
         document.title = `のがみん ALCHEMY ${latestVer} — のがみん召喚機関`;
         window._latestPatchNoteSummary = `【${latestVer}】(${latestItem.date || ''})\n${latestItem.content || ''}`;
       }
-
       const dStr = String(latestItem.date || '').trim();
       const vStr = String(latestItem.version || '').trim();
       const cStr = String(latestItem.content || '').slice(0, 10).trim();
-      const computedSig = `${dStr}_${vStr}_${cStr}`;
+      bootHistSig = `${dStr}_${vStr}_${cStr}`;
+    }
+
+    if (bootHistSig) {
       if (initialUpdateSignature === null) {
-        initialUpdateSignature = computedSig;
+        initialUpdateSignature = bootHistSig;
       }
       let prevSeenSig = '';
-      try { prevSeenSig = localStorage.getItem('nogamin_last_seen_update_sig') || ''; } catch (e) {}
-      try { localStorage.setItem('nogamin_last_seen_update_sig', computedSig); } catch (e) {}
+      try { prevSeenSig = String(localStorage.getItem('nogamin_last_seen_update_sig') || '').split('::').at(0) || ''; } catch (e) {}
+      try { localStorage.setItem('nogamin_last_seen_update_sig', bootHistSig); } catch (e) {}
 
-      if (prevSeenSig && prevSeenSig !== computedSig && !hasPromptedReload) {
+      if (!isGasDevModeNow && prevSeenSig && prevSeenSig !== bootHistSig && !hasPromptedReload) {
         hasBootUpdateToPrompt = true;
         hasPromptedReload = true;
+        try { localStorage.removeItem(MASTER_LOCAL_CACHE_KEY); } catch (e) {}
         const logBox = document.getElementById('forceReloadChangelogBox');
         if (logBox) {
-          const ver = latestItem.version ? `[${latestItem.version}] ` : '';
-          const dt = latestItem.date ? `(${latestItem.date})` : '';
-          const body = String(latestItem.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
-          logBox.innerHTML = `<div style="color:#ffe34d; font-weight:900; margin-bottom:3px;">📜 最新アップデート内容 ${ver}${dt}</div><div>${body}</div>`;
+          if (latestItem) {
+            const ver = latestItem.version ? `[${latestItem.version}] ` : '';
+            const dt = latestItem.date ? `(${latestItem.date})` : '';
+            const body = String(latestItem.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+            logBox.innerHTML = `<div style="color:#ffe34d; font-weight:900; margin-bottom:3px;">📜 最新アップデート内容 ${ver}${dt}</div><div>${body}</div>`;
+          } else {
+            logBox.innerHTML = `<div style="color:#82f3f0; font-weight:900;">✨ 新しい更新履歴が公開されました！</div>`;
+          }
           logBox.style.display = 'block';
         }
       }
@@ -47124,18 +47925,23 @@ function startBootMasterLoad() {
       clearInterval(bootTimer);
       clearTimeout(bootTimeoutWatchdog);
 
-      const startBootReleaseAfterOnboarding = () => {
-        if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
-      };
-      const introEl = document.getElementById('introStage');
-      if (introEl && !introEl.classList.contains('hidden')) {
-        window._onIntroStageFinished = () => {
-          window._onIntroStageFinished = null;
-          window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
+      window._runPostSyncGate = () => {
+        if (window._bootUpdateHold || window._postSyncGateDone) return;
+        const startBootReleaseAfterOnboarding = () => {
+          window._postSyncGateDone = true;
+          if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
         };
-      } else {
-        window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
-      }
+        const introEl = document.getElementById('introStage');
+        if (introEl && !introEl.classList.contains('hidden')) {
+          window._onIntroStageFinished = () => {
+            window._onIntroStageFinished = null;
+            window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
+          };
+        } else {
+          window.runPreBootOnboardingIfNeeded(startBootReleaseAfterOnboarding);
+        }
+      };
+      window._runPostSyncGate();
         } catch (initErr) {
           console.error('初期化処理エラー:', initErr);
           failAlchemyBootLoader(initErr);
@@ -47182,7 +47988,23 @@ function startBootMasterLoad() {
             checkPlayerNameAndInit();
             celebrate('📡 通信失敗のためローカルキャッシュから起動しました（一部オンライン機能制限中）', 4500);
           });
-          if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
+          window._runPostSyncGate = () => {
+            if (window._bootUpdateHold || window._postSyncGateDone) return;
+            const startOfflineRelease = () => {
+              window._postSyncGateDone = true;
+              if (typeof finishAlchemyBootLoader === 'function') finishAlchemyBootLoader();
+            };
+            const introEl = document.getElementById('introStage');
+            if (introEl && !introEl.classList.contains('hidden')) {
+              window._onIntroStageFinished = () => {
+                window._onIntroStageFinished = null;
+                window.runPreBootOnboardingIfNeeded(startOfflineRelease);
+              };
+            } else {
+              window.runPreBootOnboardingIfNeeded(startOfflineRelease);
+            }
+          };
+          window._runPostSyncGate();
           return;
         }
         console.error('マスターデータ取得失敗:', err);
@@ -66214,10 +67036,42 @@ function fetchAndUpdateHistoryUI(forceFetch = false) {
     .getUpdateHistoryData();
 }
 
+const AUTO_DEPLOY_HISTORY_KEY = 'nogamin_auto_deploy_logs_v1';
+
+window.recordAutoDeployHistoryEntry = function(deploySig) {
+  const sig = String(deploySig || '').trim();
+  if (!sig) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(AUTO_DEPLOY_HISTORY_KEY) || '[]');
+    const list = Array.isArray(raw) ? raw : new Array();
+    if (list.some(x => x && x.sig === sig)) return;
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const verEl = document.getElementById('appVersionText');
+    const verRaw = verEl ? String(verEl.textContent || '').replace(/^NA\s*/i, '').replace(/\s*\/.*$/, '').trim() : '';
+    list.unshift({
+      sig: sig,
+      date: y + '/' + m + '/' + d,
+      version: (verRaw || 'OTA') + ' (配信更新)',
+      content: '✨ 最新プログラムへのアップデート（OTA / Web配信）が適用されました'
+    });
+    if (list.length > 20) list.length = 20;
+    localStorage.setItem(AUTO_DEPLOY_HISTORY_KEY, JSON.stringify(list));
+  } catch (e) {}
+};
+
 function renderHistoryList(historyArray) {
   historyListContainer.innerHTML = '';
+  let autoLogs = new Array();
+  try {
+    const parsedAuto = JSON.parse(localStorage.getItem(AUTO_DEPLOY_HISTORY_KEY) || '[]');
+    if (Array.isArray(parsedAuto)) autoLogs = parsedAuto;
+  } catch (e) {}
+  const mergedHistory = autoLogs.concat(Array.isArray(historyArray) ? historyArray : new Array());
   // 新しい日付が上に来るように逆順にする（必要に応じて）
-  historyArray.forEach(item => {
+  mergedHistory.forEach(item => {
     const div = document.createElement('div');
     div.className = 'history-item';
     div.innerHTML = `
@@ -66331,7 +67185,7 @@ function applyRestoredSaveJson(rawJson) {
   if (!parsed || typeof parsed !== 'object' || !parsed.playerName) {
     throw new Error('セーブデータの形式が正しくありません');
   }
-  saveData = { ...saveData, ...parsed };
+  saveData = { ...saveData, ...parsed, hasClaimedStarterGift: true };
   persistSaveData();
   renderWallet();
   renderLog();
@@ -66339,6 +67193,9 @@ function applyRestoredSaveJson(rawJson) {
   renderWastedTime();
   renderPlayerNameUI();
   updateFreeRollButtonUI();
+  if (typeof window.completePreBootOnboarding === 'function') {
+    window.completePreBootOnboarding();
+  }
 }
 
 function syncCloudBackupAuto(force = false, onComplete = null) {
@@ -70310,7 +71167,6 @@ function getEquippedTitleObj() {
 /* ==================== スマホ横画面専用：other.html（サウンドルーム以外）レイアウト最適化 ==================== */
 @media (orientation: landscape) and (max-height: 540px) {
   #saveBackupModal .modal-card,
-  #historyModal .modal-card,
   #contactModal .modal-card,
   #treasureChestModal .modal-card,
   #loginBonusModal .modal-card,
@@ -70323,6 +71179,53 @@ function getEquippedTitleObj() {
     max-height: calc(100dvh - 10px) !important;
     padding: 8px 12px !important;
     overflow-y: auto !important;
+  }
+
+  /* サイト更新履歴モーダル（#historyModal）：横2列グリッド表示 ＆ 「閉じる」下部固定 */
+  #historyModal .modal-card {
+    width: min(760px, 95vw) !important;
+    max-width: min(760px, 95vw) !important;
+    height: calc(100dvh - 12px) !important;
+    max-height: calc(100dvh - 12px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 8px 12px !important;
+    overflow: hidden !important;
+  }
+  #historyModal .modal-desc {
+    display: none !important;
+  }
+  #historyModal .history-list-container {
+    flex: 1 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-content: start !important;
+    gap: 6px !important;
+    overflow-y: auto !important;
+    padding: 4px 2px !important;
+  }
+  #historyModal .history-item {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(130, 243, 240, 0.22) !important;
+    border-radius: 9px !important;
+    padding: 6px 8px !important;
+  }
+  #historyModal .history-content {
+    font-size: 0.74rem !important;
+    line-height: 1.38 !important;
+    text-align: left !important;
+  }
+  #historyModal .modal-actions {
+    flex-shrink: 0 !important;
+    margin-top: 6px !important;
+    padding-top: 6px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  }
+  #historyModal #closeHistoryModalBtn {
+    width: 100% !important;
+    padding: 7px 14px !important;
   }
 
   /* 地下遊戯場メインメニュー */
@@ -70992,6 +71895,14 @@ function getEquippedTitleObj() {
     flex-direction: row !important;
     padding: 1px 0 !important;
   }
+  #soundRoomModal .sr-tp-sym {
+    font-size: 0.48rem !important;
+    letter-spacing: -0.06em !important;
+  }
+  #soundRoomModal .sr-tp-btn svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
   #soundRoomModal .sr-console-header-btns {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 3px !important;
@@ -71004,19 +71915,22 @@ function getEquippedTitleObj() {
   #soundRoomModal .sr-vol-speed-grid {
     grid-template-columns: 1fr !important;
     margin-bottom: 0 !important;
-    padding: 5px 6px !important;
-    gap: 5px !important;
+    padding: 5px 16px 5px 6px !important;
+    gap: 6px !important;
   }
   #soundRoomModal .sr-bus-mix-row {
     grid-template-columns: 1fr !important;
-    gap: 4px !important;
+    gap: 5px !important;
   }
   #soundRoomModal .sr-console-grid-16 {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 5px 6px !important;
+    gap: 6px 6px !important;
     max-height: 36dvh !important;
     overflow-y: auto !important;
-    padding: 5px !important;
+    padding: 5px 16px 5px 5px !important;
+  }
+  #soundRoomModal .sr-console-grid-16 > div {
+    padding: 4px 5px 5px !important;
   }
   #soundRoomModal .sr-preset-strip {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
@@ -71084,6 +71998,10 @@ function getEquippedTitleObj() {
 /* Android APK版（WebView）専用：見た目の質感・パーツは100%維持したまま背後描画休止＆レイヤー分離でチカチカ解消 */
 html.is-android-apk body:has(#soundRoomModal.open) .wrap {
   visibility: hidden !important;
+  pointer-events: none !important;
+}
+html.is-android-apk body:has(#soundRoomModal.open) .wrap * {
+  animation-play-state: paused !important;
 }
 html.is-android-apk #soundRoomModal {
   backdrop-filter: none !important;
@@ -71092,10 +72010,33 @@ html.is-android-apk #soundRoomModal {
 }
 html.is-android-apk .sound-room-card {
   transform: none !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.88) !important;
 }
 html.is-android-apk .sr-cyber-hud-box {
-  contain: paint !important;
-  transform: translateZ(0) !important;
+  contain: layout style !important;
+  transform: none !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.92) !important;
+}
+html.is-android-apk .sr-tower-speaker {
+  filter: none !important;
+}
+html.is-android-apk .sr-tower-driver-layer,
+html.is-android-apk .sr-eq-bar,
+html.is-android-apk .sr-vu-needle {
+  will-change: auto !important;
+}
+html.is-android-apk .sound-room-scroll,
+html.is-android-apk .sr-vol-speed-grid,
+html.is-android-apk .sr-cassette-bay,
+html.is-android-apk .sr-console-grid-16 > div {
+  box-shadow: none !important;
+}
+html.is-android-apk #soundRoomNowPlaying,
+html.is-android-apk #srProgTimeText,
+html.is-android-apk #srTapeCounterDigits,
+html.is-android-apk .sr-vu-unit.is-lit,
+html.is-android-apk .sr-vfd-header-row {
+  animation: none !important;
 }
 .sr-spk-sticker-svg {
   position: absolute;
@@ -73258,12 +74199,16 @@ body.is-apk-pip-mode .sr-rear-wiring-backdrop,
 body.is-apk-pip-mode .sr-rack-bolt,
 body.is-apk-pip-mode .sr-silk-strip,
 body.is-apk-pip-mode .sr-deck-right-col,
+body.is-apk-pip-mode .sr-cassette-bay,
 body.is-apk-pip-mode .sr-subrack-meter-strip,
 body.is-apk-pip-mode .sr-vol-speed-grid,
 body.is-apk-pip-mode .sr-pc-rack-filler,
 body.is-apk-pip-mode .sr-transport-bar,
 body.is-apk-pip-mode .sr-vfd-status-pills,
 body.is-apk-pip-mode .sr-eq-freq-scale,
+body.is-apk-pip-mode .sr-seek-slider,
+body.is-apk-pip-mode .sr-tape-counter-box,
+body.is-apk-pip-mode #srVfdModelBadge,
 body.is-apk-pip-mode #srMainPowerBtn,
 body.is-apk-pip-mode #srLoadLocalTapeBtn,
 body.is-apk-pip-mode #srFallbackModeBtn,
@@ -73271,21 +74216,21 @@ body.is-apk-pip-mode .sr-mobile-pkrs-badge,
 body.is-apk-pip-mode .sr-mini-woofer-strip {
   display: none !important;
 }
-body.is-apk-pip-mode .sound-room-card > div:nth-of-type(2) {
+body.is-apk-pip-mode .sound-room-card > div:nth-child(6) {
   display: none !important;
-}
-body.is-apk-pip-mode .sound-room-card > div:nth-of-type(3) h2 {
-  font-size: 0.64rem !important;
 }
 body.is-apk-pip-mode .sound-room-card {
   width: 100vw !important;
   max-width: 100vw !important;
   height: 100vh !important;
   max-height: 100vh !important;
-  border-left-width: 3px !important;
-  border-right-width: 3px !important;
+  border-top: 2px solid #fde047 !important;
+  border-bottom: 2px solid #090d16 !important;
+  border-left: 3px solid #4a180b !important;
+  border-right: 3px solid #4a180b !important;
+  outline: none !important;
   border-radius: 0 !important;
-  padding: 4px 6px !important;
+  padding: 4px 5px !important;
 }
 body.is-apk-pip-mode .sound-room-card::before,
 body.is-apk-pip-mode .sound-room-card::after {
@@ -73295,41 +74240,68 @@ body.is-apk-pip-mode .sr-studio-workspace,
 body.is-apk-pip-mode .sr-deck-left-col {
   display: flex !important;
   flex-direction: column !important;
-  justify-content: space-between !important;
   flex: 1 !important;
+  width: 100% !important;
   height: 100% !important;
-  gap: 3px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
   overflow: hidden !important;
+}
+body.is-apk-pip-mode .sr-deck-left-col > div:not(.sr-cyber-hud-box) {
+  display: none !important;
 }
 body.is-apk-pip-mode .sr-cyber-hud-box {
   flex: 1 !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
-  padding: 4px 6px !important;
+  padding: 5px 7px !important;
   margin: 0 !important;
+  border-width: 1.5px !important;
+}
+body.is-apk-pip-mode .sr-vfd-header-row {
+  gap: 5px !important;
+  padding-bottom: 2px !important;
+  border-bottom: 1px solid rgba(0, 255, 204, 0.25) !important;
+}
+body.is-apk-pip-mode #soundRoomNowPlaying {
+  font-size: 0.68rem !important;
+  height: 1.3em !important;
+  line-height: 1.3em !important;
+}
+body.is-apk-pip-mode #srTapeTypeBadge {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 6.4em !important;
+  padding: 1px 4px !important;
+  font-size: 0.46rem !important;
+  text-overflow: ellipsis !important;
 }
 body.is-apk-pip-mode .sr-meters-split {
   flex: 1 !important;
   min-height: 0 !important;
-  margin-top: 2px !important;
+  grid-template-columns: 1.05fr 1fr !important;
+  gap: 6px !important;
+  margin-top: 3px !important;
 }
 body.is-apk-pip-mode .sr-vu-dual-box,
 body.is-apk-pip-mode .sr-eq-bars-wrap {
   height: 100% !important;
   min-height: 36px !important;
 }
-body.is-apk-pip-mode .sr-cassette-bay {
-  padding: 3px 6px !important;
-  margin: 0 !important;
+body.is-apk-pip-mode .sr-vu-needle {
+  height: 68% !important;
 }
-body.is-apk-pip-mode .sr-cassette-window {
-  height: 26px !important;
-  padding: 2px 8px !important;
+body.is-apk-pip-mode .sr-prog-row {
+  margin-top: 3px !important;
+  justify-content: flex-end !important;
 }
-body.is-apk-pip-mode .sr-tube-chamber {
-  width: 52px !important;
-  height: 26px !important;
+body.is-apk-pip-mode .sr-prog-time {
+  font-size: 0.58rem !important;
+  min-width: 0 !important;
+  color: #fde047 !important;
+  text-shadow: 0 0 6px rgba(253, 224, 71, 0.7) !important;
 }
 body.is-apk-pip-mode:has(#srCrtMonitorBay.is-crt-active) .sr-deck-left-col {
   display: none !important;
@@ -73831,6 +74803,14 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
     recalcVfdMaxCols();
     if (modal.classList.contains('open')) renderVfdSteppedFrame();
   }, { passive: true });
+  new MutationObserver(() => {
+    recalcVfdMaxCols();
+    if (modal.classList.contains('open')) {
+      const eqWrapEl = document.getElementById('srEqBarsWrap');
+      if (eqWrapEl && eqWrapEl.clientHeight > 8) srCachedEqWrapH = eqWrapEl.clientHeight - 4;
+      renderVfdSteppedFrame();
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: new Array('class') });
 
   let srIdleMarqueeTimer = null;
   function ensureIdleVfdMarquee() {
@@ -75138,47 +76118,72 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
 
   let srSquawkerPos = 0;
   let srTweeterGlow = 0.15;
+  function isAnySpeakerVisible() {
+    if (document.hidden || document.body.classList.contains('is-apk-pip-mode')) return false;
+    const towerEl = document.querySelector('.sr-tower-speaker');
+    if (towerEl && towerEl.offsetParent !== null) return true;
+    const miniStrip = document.querySelector('.sr-mini-woofer-strip');
+    if (miniStrip && miniStrip.offsetParent !== null) return true;
+    return false;
+  }
   function ensureSpeakerPhysicsLoop() {
     if (window._srWooferRafActive) return;
+    if (!isAnySpeakerVisible()) return;
     window._srWooferRafActive = true;
-    const stepPhysics = () => {
+    let lastStepTs = 0;
+    const stepPhysics = (nowTs) => {
+      if (!isAnySpeakerVisible()) {
+        window._srWooferRafActive = false;
+        return;
+      }
       const hasMotion = Math.abs(srWooferPosL) > 0.001 || Math.abs(srWooferVelL) > 0.001 || Math.abs(srSquawkerPos) > 0.001;
       if (!modal.classList.contains('open') || ((!activeSoundId || isSrPaused) && !hasMotion)) {
         window._srWooferRafActive = false;
         return;
       }
-      srWooferVelL = (srWooferVelL - srWooferPosL * 0.16) * 0.79;
-      srWooferVelR = (srWooferVelR - srWooferPosR * 0.16) * 0.79;
+      if (nowTs - lastStepTs < 32) {
+        requestAnimationFrame(stepPhysics);
+        return;
+      }
+      lastStepTs = nowTs;
+      srWooferVelL = (srWooferVelL - srWooferPosL * 0.24) * 0.68;
+      srWooferVelR = (srWooferVelR - srWooferPosR * 0.24) * 0.68;
       srWooferPosL = Math.max(-0.05, Math.min(0.24, srWooferPosL + srWooferVelL));
       srWooferPosR = Math.max(-0.05, Math.min(0.24, srWooferPosR + srWooferVelR));
-      srSquawkerPos *= 0.76;
-      srTweeterGlow = Math.max(0.15, srTweeterGlow * 0.80);
+      srSquawkerPos *= 0.65;
+      srTweeterGlow = Math.max(0.15, srTweeterGlow * 0.70);
 
+      const isCompactTower = window.innerWidth < 1060;
       const wL = document.getElementById('srWooferConeL');
       const wR = document.getElementById('srWooferConeR');
       const mwL = document.getElementById('srMiniWooferL');
       const mwR = document.getElementById('srMiniWooferR');
-      const sqL = document.getElementById('srSquawkerDomeL');
-      const sqR = document.getElementById('srSquawkerDomeR');
-      const twL = document.getElementById('srTweeterCoreL');
-      const twR = document.getElementById('srTweeterCoreR');
 
       if (wL) wL.style.transform = 'scale(' + (1.0 + srWooferPosL).toFixed(4) + ')';
       if (wR) wR.style.transform = 'scale(' + (1.0 + srWooferPosR).toFixed(4) + ')';
       if (mwL) mwL.style.transform = 'scale(' + (1.0 + srWooferPosL * 1.65).toFixed(4) + ')';
       if (mwR) mwR.style.transform = 'scale(' + (1.0 + srWooferPosR * 1.65).toFixed(4) + ')';
-      if (sqL) sqL.style.transform = 'scale(' + (1.0 + srSquawkerPos).toFixed(4) + ')';
-      if (sqR) sqR.style.transform = 'scale(' + (1.0 + srSquawkerPos).toFixed(4) + ')';
-      if (twL) twL.style.opacity = srTweeterGlow.toFixed(3);
-      if (twR) twR.style.opacity = srTweeterGlow.toFixed(3);
+
+      if (!isCompactTower) {
+        const sqL = document.getElementById('srSquawkerDomeL');
+        const sqR = document.getElementById('srSquawkerDomeR');
+        const twL = document.getElementById('srTweeterCoreL');
+        const twR = document.getElementById('srTweeterCoreR');
+        if (sqL) sqL.style.transform = 'scale(' + (1.0 + srSquawkerPos).toFixed(4) + ')';
+        if (sqR) sqR.style.transform = 'scale(' + (1.0 + srSquawkerPos).toFixed(4) + ')';
+        if (twL) twL.style.opacity = srTweeterGlow.toFixed(3);
+        if (twR) twR.style.opacity = srTweeterGlow.toFixed(3);
+      }
 
       const cabRecoilY = srWooferPosL > 0.045 ? Math.min(3.2, (srWooferPosL - 0.045) * 24) : 0;
-      const cabTiltDeg = srWooferPosL > 0.08 ? Math.sin(performance.now() * 0.045) * Math.min(0.45, (srWooferPosL - 0.08) * 3.5) : 0;
+      const cabTiltDeg = (!isCompactTower && srWooferPosL > 0.08) ? Math.sin(nowTs * 0.045) * Math.min(0.45, (srWooferPosL - 0.08) * 3.5) : 0;
       const rigTowers = document.querySelectorAll('.sr-tower-speaker');
       for (let tIdx = 0; tIdx < rigTowers.length; tIdx++) {
         const dir = tIdx === 0 ? 1 : -1;
         rigTowers[tIdx].style.transform = cabRecoilY > 0.08
-          ? ('translate3d(0, ' + cabRecoilY.toFixed(2) + 'px, 0) rotate(' + (cabTiltDeg * dir).toFixed(3) + 'deg)')
+          ? (isCompactTower
+            ? ('translate3d(0, ' + cabRecoilY.toFixed(2) + 'px, 0)')
+            : ('translate3d(0, ' + cabRecoilY.toFixed(2) + 'px, 0) rotate(' + (cabTiltDeg * dir).toFixed(3) + 'deg)'))
           : '';
       }
       requestAnimationFrame(stepPhysics);
@@ -75329,8 +76334,9 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
     if (eqWrapEl && eqWrapEl.clientHeight > 8) srCachedEqWrapH = eqWrapEl.clientHeight - 4;
     const ctx = typeof ensureSlotAudioCtx === 'function' ? ensureSlotAudioCtx() : null;
     srLastTickCtxTime = ctx ? ctx.currentTime : (performance.now() / 1000);
+    const isApkEnv = document.documentElement.classList.contains('is-android-apk');
     const isLite = !!(window.isLiteMode && window.isLiteMode()) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-    const tickIntervalMs = isLite ? 190 : 125;
+    const tickIntervalMs = isApkEnv ? 220 : (isLite ? 190 : 125);
 
     srHudTimer = setInterval(() => {
       if (!modal.classList.contains('open') || !activeSoundId) {
@@ -76143,6 +77149,56 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
     applySoundRoomBusMix();
   });
 
+  new Array('srMasterVolSlider', 'srPlaybackSpeedSlider', 'srBgmBusSlider', 'srSeBusSlider').forEach(mixSlId => {
+    const mSl = document.getElementById(mixSlId);
+    if (!mSl) return;
+    let mStartX = 0;
+    let mStartY = 0;
+    let mStartVal = mSl.value;
+    let mIsTouch = false;
+    let mHorizOk = false;
+    let mVertLock = false;
+    mSl.addEventListener('touchstart', (e) => {
+      const t = e.touches && e.touches.item(0);
+      if (!t) return;
+      mStartX = t.clientX;
+      mStartY = t.clientY;
+      mStartVal = mSl.value;
+      mIsTouch = true;
+      mHorizOk = false;
+      mVertLock = false;
+    }, { passive: true });
+    mSl.addEventListener('touchmove', (e) => {
+      const t = e.touches && e.touches.item(0);
+      if (!t) return;
+      const dx = Math.abs(t.clientX - mStartX);
+      const dy = Math.abs(t.clientY - mStartY);
+      if (!mHorizOk && dy > 5 && dy >= dx) {
+        mVertLock = true;
+        mSl.value = mStartVal;
+        return;
+      }
+      if (!mVertLock && dx > 8 && dx > dy * 1.25) {
+        mHorizOk = true;
+      }
+      if (!mHorizOk) {
+        mSl.value = mStartVal;
+      }
+    }, { passive: true });
+    mSl.addEventListener('input', (e) => {
+      if (mIsTouch && (mVertLock || !mHorizOk)) {
+        mSl.value = mStartVal;
+        e.stopImmediatePropagation();
+      }
+    }, true);
+    mSl.addEventListener('touchend', () => {
+      if (mVertLock || !mHorizOk) mSl.value = mStartVal;
+      mIsTouch = false;
+      mHorizOk = false;
+      mVertLock = false;
+    }, { passive: true });
+  });
+
   document.getElementById('srMuteToggleBtn')?.addEventListener('click', function() {
     const curVol = typeof window.getRawMasterVolumePercent === 'function' ? window.getRawMasterVolumePercent() : 100;
     if (typeof setMasterVolumePercent === 'function') setMasterVolumePercent(curVol > 0 ? 0 : 100);
@@ -76276,28 +77332,47 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
     let touchStartX = 0;
     let touchStartY = 0;
     let touchStartVal = 0;
+    let isTouchActive = false;
+    let isHorizontalConfirmed = false;
     let isVerticalScrollLock = false;
     sl.addEventListener('touchstart', (e) => {
-      const t = e.touches && e.touches[0];
+      const t = e.touches && e.touches.item(0);
       if (!t) return;
       touchStartX = t.clientX;
       touchStartY = t.clientY;
       touchStartVal = Number(sl.value) || 0;
+      isTouchActive = true;
+      isHorizontalConfirmed = false;
       isVerticalScrollLock = false;
     }, { passive: true });
     sl.addEventListener('touchmove', (e) => {
-      const t = e.touches && e.touches[0];
+      const t = e.touches && e.touches.item(0);
       if (!t) return;
       const dx = Math.abs(t.clientX - touchStartX);
       const dy = Math.abs(t.clientY - touchStartY);
-      if (dy > dx && dy > 6) {
+      if (!isHorizontalConfirmed && dy > 5 && dy >= dx) {
         isVerticalScrollLock = true;
+        sl.value = String(touchStartVal);
+        return;
+      }
+      if (!isVerticalScrollLock && dx > 8 && dx > dy * 1.25) {
+        isHorizontalConfirmed = true;
+      }
+      if (!isHorizontalConfirmed) {
         sl.value = String(touchStartVal);
       }
     }, { passive: true });
+    sl.addEventListener('touchend', () => {
+      if (isVerticalScrollLock || !isHorizontalConfirmed) {
+        sl.value = String(touchStartVal);
+      }
+      isTouchActive = false;
+      isHorizontalConfirmed = false;
+      isVerticalScrollLock = false;
+    }, { passive: true });
 
     sl.addEventListener('input', (e) => {
-      if (isVerticalScrollLock) {
+      if (isTouchActive && (isVerticalScrollLock || !isHorizontalConfirmed)) {
         sl.value = String(touchStartVal);
         return;
       }
@@ -79654,8 +80729,23 @@ window.STORY_MASTER_CACHE = null;
 
   let activeFakeErrorState = null;
 
+  window.onStoryFakeErrorTapUpdate = function(effStr, cnt, prevBgm) {
+    activeFakeErrorState = { active: true, effectStr: String(effStr || '偽エラー'), tapCount: Number(cnt) || 0, prevBgmKey: String(prevBgm || '') };
+    window.saveStorySuspendState('novel', null, true);
+  };
+  window.onStoryFakeErrorCleared = function() {
+    activeFakeErrorState = null;
+    window.saveStorySuspendState('novel', null, true);
+  };
+
   function triggerStoryFakeErrorScreen(rawEffectStr, onBreakDone, initialTapCount = 0, skipFakeReload = false, overridePrevBgmKey = '', isFromBattle = false, onTimeoutFail = null) {
     if (typeof window.triggerStoryFakeErrorScreen === 'function') {
+      stopStoryAutoTimer();
+      stopStoryTypewriter();
+      if (!isFromBattle) {
+        activeFakeErrorState = { active: true, effectStr: String(rawEffectStr || '偽エラー'), tapCount: Number(initialTapCount) || 0, prevBgmKey: String(overridePrevBgmKey || window._storyCurrentBgmKey || '') };
+        window.saveStorySuspendState('novel', null, true);
+      }
       window.triggerStoryFakeErrorScreen(rawEffectStr, onBreakDone, initialTapCount, skipFakeReload, overridePrevBgmKey, isFromBattle, onTimeoutFail);
       return;
     }
@@ -82051,7 +83141,7 @@ function triggerStoryPageFlipEffect(modeOrSlow = false) {
     const sheetItems = (window.STORY_MASTER_CACHE && Array.isArray(window.STORY_MASTER_CACHE.endingRoll) && window.STORY_MASTER_CACHE.endingRoll.length > 0)
       ? window.STORY_MASTER_CACHE.endingRoll
       : new Array(
-          { type: 'title', role: 'NOGAMIN ARCHIVE // FINALE', name: 'のがみん ALCHEMY 錬成譚', sub: '― 奇跡の4文字が紡ぐ物語 ―' },
+          { type: 'title', role: 'NOGAMIN ARCHIVE // FINALE', name: 'のがみん ALCHEMY VI 錬成譚', sub: '― 奇跡の4文字が紡ぐ物語 ―' },
           { type: 'section', role: 'CAST & HEROES', name: '原初の錬成師 ＆ 相棒', sub: '{player} ／ ばななのしっぽ' },
           { type: 'section', role: 'SPECIAL THANKS', name: 'AND YOU...', sub: 'ここまでプレイしてくれた {player} と {partner} に感謝を！' },
           { type: 'fin', role: 'THE END', name: 'FIN', sub: '― そして今日も名まわるる ―' }
@@ -87776,29 +88866,28 @@ if (idx > 0) triggerStoryPageFlipEffect('ending');
     };
 
     const useFakeErrorHijack = isFinalPhase && st && (st.hasSovereignTrait || st.bossTierMode === 'ex_abyss' || String((st.ep && st.ep.enemyMode) || '').toLowerCase().includes('fake_error'));
-    if (useFakeErrorHijack && typeof window.triggerBattleFakeErrorHijack === 'function') {
+    if (useFakeErrorHijack && typeof window.triggerStoryFakeErrorScreen === 'function') {
       const targetRate = Math.min(1.16, 1.045 + Math.max(0, nextPhaseNum - 2) * 0.035);
+      const battleSpec = resolveStoryBattleAudioSpec(st.ep);
       const restoreBattleAudio = () => {
         if (typeof window.playStoryBgm === 'function' && st && st.ep) {
-          const spec = resolveStoryBattleAudioSpec(st.ep);
-          window.playStoryBgm(spec.bgmKey);
+          window.playStoryBgm(battleSpec.bgmKey);
           setTimeout(() => {
             if (typeof window.setStoryBgmPlaybackRate === 'function') window.setStoryBgmPlaybackRate(targetRate);
           }, 180);
         }
       };
-      const hijackText = '警告：『' + nextName + '』が錬成機関のシステム権限を掌握しようとしています――（5.5秒以内に15回連打で奪還せよ！）';
-      const hijackFn = window.triggerBattleFakeErrorHijack || function(msg, okCb, failCb) {
-        if (typeof window.triggerStoryFakeErrorScreen === 'function') {
-          window.triggerStoryFakeErrorScreen('偽エラー:' + msg, okCb, 0, false, '', true, failCb);
-        } else if (typeof okCb === 'function') okCb();
-      };
-      hijackFn(
-        hijackText,
+      const hijackText = '警告：『' + nextName + '』が錬成機関のシステム権限を掌握しようとしています――（6.0秒以内に14回連打で奪還せよ！）';
+      window.triggerStoryFakeErrorScreen(
+        '偽エラー:' + hijackText,
         () => {
           restoreBattleAudio();
           runVisualAwakening();
         },
+        0,
+        false,
+        battleSpec.bgmKey,
+        true,
         () => {
           if (st && st.ally) {
             const isGod = !!(window.adminBattleCheat && window.adminBattleCheat.godMode);
@@ -87806,7 +88895,7 @@ if (idx > 0) triggerStoryPageFlipEffect('ending');
             st.ally.hp = Math.max(1, st.ally.hp - crashDmg);
             if (!(window.adminBattleCheat && window.adminBattleCheat.fullSp)) st.ally.sp = 0;
             st.totalTaken = (st.totalTaken || 0) + crashDmg;
-            appendLog('💥⚠️ <strong>【システム奪還失敗・強制クラッシュ】</strong>5.5秒以内に解除できず、<strong>' + crashDmg.toLocaleString() + '</strong> ダメージ＋SP0化！！');
+            appendLog('💥⚠️ <strong>【システム奪還失敗・強制クラッシュ】</strong>6.0秒以内に解除できず、<strong>' + crashDmg.toLocaleString() + '</strong> ダメージ＋SP0化！！');
             renderBattleHud();
           }
           restoreBattleAudio();
