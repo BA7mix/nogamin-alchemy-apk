@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -25,11 +27,23 @@ jobs:
           cache-read-only: false
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
-      - name: Rename APK to NOGAGEN_v6.2.14
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/NOGAGEN_v6.2.14.apk
+      - name: Rename APK to NOGAGEN_v6.2.15
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/NOGAGEN_v6.2.15.apk
+      - name: Prepare latest alias APK
+        run: cp app/build/outputs/apk/debug/NOGAGEN_v6.2.15.apk app/build/outputs/apk/debug/NOGAGEN_latest.apk
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Nogamin ALCHEMY VI Latest APK (v6.2.15)
+          body: "Android APK 最新ビルド (v6.2.15) です。上書きインストールに対応しています。"
+          files: |
+            app/build/outputs/apk/debug/NOGAGEN_latest.apk
+            app/build/outputs/apk/debug/NOGAGEN_v6.2.15.apk
+          make_latest: true
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: NOGAGEN_v6.2.14
-          path: app/build/outputs/apk/debug/NOGAGEN_v6.2.14.apk
+          name: NOGAGEN_v6.2.15
+          path: app/build/outputs/apk/debug/NOGAGEN_v6.2.15.apk
           retention-days: 30

@@ -11480,6 +11480,7 @@ const LAYOUT_CFG = {
       <div class="hamburger-menu-wrap" id="hamburgerMenuWrap">
         <button type="button" class="hamburger-btn" id="hamburgerToggleBtn" aria-expanded="false">☰ メニュー</button>
         <div class="hamburger-dropdown" id="hamburgerDropdown">
+          <button type="button" class="hamburger-item" id="openTodoChecklistBtn"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-mission"/></svg> 今日のやること</button>
           <button type="button" class="hamburger-item" id="openMissionModalBtn"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-mission"/></svg> 任務ボード</button>
           <button type="button" class="hamburger-item" id="openGlobalChatBtn"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-chat"/></svg> 簡易全チャ</button>
           <button type="button" class="hamburger-item" id="openLoginBonusBtn"><svg class="currency-svg-ico" aria-hidden="true"><use href="#svg-ico-calendar"/></svg> ログボ</button>
@@ -12523,6 +12524,15 @@ const LAYOUT_CFG = {
           <span>💬 相棒つぶやき吹き出しを表示</span>
           <input type="checkbox" id="settingsWhisperToggleCheckbox" style="width: 19px; height: 19px; accent-color: #82f3f0; flex-shrink: 0;" checked>
         </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 0.8rem; font-weight: 900; color: #f7f3ff; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+          <span>🌅 朝9:00 デイリーリセット通知</span>
+          <input type="checkbox" id="settingsNotify9amCheckbox" style="width: 19px; height: 19px; accent-color: #ffe34d; flex-shrink: 0;" checked>
+        </label>
+        <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 0.8rem; font-weight: 900; color: #f7f3ff; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+          <span>⚡ ストーリースタミナ全回復通知</span>
+          <input type="checkbox" id="settingsNotifyStaminaCheckbox" style="width: 19px; height: 19px; accent-color: #82f3f0; flex-shrink: 0;" checked>
+        </label>
+
         <div style="padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
           <span style="font-size: 0.74rem; color: #cbd5e1;">🔄 マスタキャッシュのみ初期化</span>
           <button type="button" id="clearMasterCacheOnlyBtn" class="btn-cancel" style="padding: 4px 10px; font-size: 0.72rem; border-color: #82f3f0; color: #82f3f0;">再取得</button>
@@ -46013,6 +46023,9 @@ function sendOnlineHeartbeat() {
             else processAdminDistributions(res.distributions);
           }
           if (res.maintenance && typeof applyMaintenanceOverlay === 'function') applyMaintenanceOverlay(res.maintenance);
+          if (res.maintenance && typeof window.syncGlobalLocalNotifyState === 'function') {
+            window.syncGlobalLocalNotifyState(res.maintenance);
+          }
           if (Array.isArray(res.godTickers)) renderGodPullTickers(res.godTickers);
 
           if (res.latestUpdateSig) {
@@ -46209,6 +46222,9 @@ function checkPlayerNameAndInit() {
       }
       if (typeof window.handleApkShortcutLaunch === 'function') {
         setTimeout(() => window.handleApkShortcutLaunch(), 350);
+      }
+      if (typeof window.handleApkSharedMedia === 'function') {
+        setTimeout(() => window.handleApkSharedMedia(), 500);
       }
     }
   };
@@ -47732,6 +47748,7 @@ function startBootMasterLoad() {
         if (rawRes && rawRes.unchanged && cachedMaster && Array.isArray(cachedMaster.characters)) {
           data = Object.assign({}, cachedMaster, {
             updateHistory: Array.isArray(rawRes.updateHistory) ? rawRes.updateHistory : cachedMaster.updateHistory,
+            todoList: Array.isArray(rawRes.todoList) ? rawRes.todoList : cachedMaster.todoList,
             maintenance: rawRes.maintenance || cachedMaster.maintenance,
             raidData: rawRes.raidData || cachedMaster.raidData,
             distributions: rawRes.distributions || cachedMaster.distributions
@@ -47822,6 +47839,9 @@ function startBootMasterLoad() {
       NG_WORD_LIST = data.ngWords || [];
       if (Array.isArray(data.equipments)) {
         window.EQUIP_MASTER_LIST = data.equipments;
+      }
+      if (Array.isArray(data.todoList)) {
+        window.TODO_MASTER_LIST = data.todoList;
       }
       if (data.raidData && typeof window.updateServerRaidState === 'function') {
         window.updateServerRaidState(data.raidData);
@@ -47914,10 +47934,65 @@ function startBootMasterLoad() {
       });
       updateFreeRollButtonUI();
 
-      if (hasBootUpdateToPrompt) {
+      let hasApkUpdateToPrompt = false;
+      try {
+        const uaNow = navigator.userAgent || '';
+        const apkVerMatch = uaNow.match(/NogaminAPK\/6\.2\.(\d+)/i);
+        if (apkVerMatch && Array.isArray(data.updateHistory)) {
+          const installedVerCode = Number(apkVerMatch.at(1)) || 0;
+          const latestApkEntry = data.updateHistory.find(h => {
+            const c = String(h && h.content || '');
+            return /Android APK|APKビルド|APK\s*\(/i.test(c) && /v?6\.2\.(\d+)/i.test(String(h.version || ''));
+          });
+          if (latestApkEntry) {
+            const mVer = String(latestApkEntry.version || '').match(/v?6\.2\.(\d+)/i);
+            const serverApkCode = mVer ? (Number(mVer.at(1)) || 0) : 0;
+            const skippedApkCode = Number(localStorage.getItem('nogamin_skipped_apk_vercode') || '0');
+            if (serverApkCode > installedVerCode && serverApkCode > skippedApkCode) {
+              hasApkUpdateToPrompt = true;
+              hasPromptedReload = true;
+              const modalEl = document.getElementById('forceReloadModal');
+              const logBox = document.getElementById('forceReloadChangelogBox');
+              const execBtn = document.getElementById('execReloadBtn');
+              const laterBtn = document.getElementById('laterReloadBtn');
+              const apkDirectUrl = 'https://github.com/BA7mix/nogamin-alchemy-apk/releases/latest/download/NOGAGEN_latest.apk';
+              if (modalEl) {
+                const h2El = modalEl.querySelector('h2');
+                if (h2El) h2El.textContent = `📲 新しいAPK (v6.2.${serverApkCode}) が公開！`;
+              }
+              if (logBox) {
+                const body = String(latestApkEntry.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>');
+                logBox.innerHTML = `<div style="color:#82f3f0; font-weight:900; margin-bottom:3px;">📱 Android APK アップデート [v6.2.${serverApkCode}]</div><div>${body}</div>`;
+                logBox.style.display = 'block';
+              }
+              if (execBtn) {
+                execBtn.href = apkDirectUrl;
+                execBtn.textContent = `📲 v6.2.${serverApkCode} をDLして更新`;
+                execBtn.onclick = function(ev) {
+                  ev.preventDefault();
+                  if (window.NogaminAndroidBridge && typeof window.NogaminAndroidBridge.downloadAndInstallLatestApk === 'function') {
+                    window.NogaminAndroidBridge.downloadAndInstallLatestApk(apkDirectUrl);
+                  } else {
+                    window.open(apkDirectUrl, '_blank');
+                  }
+                };
+              }
+              if (laterBtn) {
+                laterBtn.textContent = 'このバージョンをスキップ';
+                laterBtn.onclick = function() {
+                  try { localStorage.setItem('nogamin_skipped_apk_vercode', String(serverApkCode)); } catch (se) {}
+                  modalEl?.classList.remove('open');
+                };
+              }
+            }
+          }
+        }
+      } catch (apkChkErr) {}
+
+      if (hasBootUpdateToPrompt || hasApkUpdateToPrompt) {
         clearInterval(bootTimer);
         clearTimeout(bootTimeoutWatchdog);
-        if (typeof window.enterBootUpdateStandby === 'function') window.enterBootUpdateStandby();
+        if (hasBootUpdateToPrompt && typeof window.enterBootUpdateStandby === 'function') window.enterBootUpdateStandby();
         document.getElementById('forceReloadModal')?.classList.add('open');
         return;
       }
@@ -66580,7 +66655,18 @@ body.lite-mode .stamp-card.anim-enter, body.lite-mode .chest-aura-ring { animati
         <button type="button" class="btn-submit" id="copySaveSpellBtn" style="flex: 1; padding: 7px 8px; font-size: 0.76rem;">📋 現在の呪文をコピー</button>
         <button type="button" class="btn-cancel" id="importSaveSpellBtn" style="flex: 1; padding: 7px 8px; font-size: 0.76rem; border-color: #ff8cc8; color: #ff8cc8;">✨ 呪文から復元</button>
       </div>
+      <div style="display: flex; gap: 6px; margin-top: 6px;">
+        <button type="button" class="btn-submit" id="showSaveQrBtn" style="flex: 1; padding: 7px 8px; font-size: 0.76rem; background: linear-gradient(105deg, #ffe34d, #82f3f0); color: #090719;">📷 引き継ぎQR表示</button>
+        <button type="button" class="btn-cancel" id="scanSaveQrImgBtn" style="flex: 1; padding: 7px 8px; font-size: 0.76rem; border-color: #a8ff78; color: #a8ff78;">🔍 QR画像から復元</button>
+        <input type="file" id="saveQrFileInput" accept="image/*" style="display:none;">
+      </div>
+      <div id="saveQrPreviewBox" style="display:none; margin-top:8px; padding:10px; border-radius:10px; background:#ffffff; color:#090719; text-align:center;">
+        <canvas id="saveQrCanvas" width="220" height="220" style="width:176px; height:176px; display:block; margin:0 auto;"></canvas>
+        <div id="saveQrCaptionText" style="font-size:0.68rem; font-weight:900; margin-top:4px; word-break:break-all;"></div>
+        <button type="button" id="downloadSaveQrBtn" class="btn-submit" style="margin-top:6px; padding:5px 14px; font-size:0.72rem; background:#090719; color:#ffe34d;">📥 QR画像を保存</button>
+      </div>
     </div>
+
 
     <div class="modal-actions" style="margin-top: 12px;">
       <button type="button" class="btn-cancel" id="closeSaveBackupModalBtn" style="width: 100%; padding: 8px;">閉じる</button>
@@ -67072,14 +67158,23 @@ function renderHistoryList(historyArray) {
   const mergedHistory = autoLogs.concat(Array.isArray(historyArray) ? historyArray : new Array());
   // 新しい日付が上に来るように逆順にする（必要に応じて）
   mergedHistory.forEach(item => {
+    const rawContent = String(item.content || '');
+    const isApkUpdate = /Android APK|APKビルド|APK\s*\(/i.test(rawContent);
+    const kindBadgeHtml = isApkUpdate
+      ? '<span style="display:inline-block; padding:1px 7px; border-radius:999px; background:linear-gradient(90deg,#38bdf8,#82f3f0); color:#090719; font-size:0.64rem; font-weight:900; margin-right:5px;">📱 APKアプリ更新</span>'
+      : '<span style="display:inline-block; padding:1px 7px; border-radius:999px; background:rgba(198,164,255,0.22); border:1px solid rgba(198,164,255,0.55); color:#e9d5ff; font-size:0.64rem; font-weight:900; margin-right:5px;">🌐 WEB・システム</span>';
     const div = document.createElement('div');
     div.className = 'history-item';
+    if (isApkUpdate) {
+      div.style.borderLeft = '3px solid #38bdf8';
+      div.style.background = 'rgba(56, 189, 248, 0.08)';
+    }
     div.innerHTML = `
       <div class="history-date-ver">
         <span>📅 ${item.date || '---'}</span>
-        <span style="color:var(--gold);">🏷️ ${item.version || 'v1.0.0'}</span>
+        <span>${kindBadgeHtml}<strong style="color:${isApkUpdate ? '#82f3f0' : 'var(--gold)'};">${item.version || 'v1.0.0'}</strong></span>
       </div>
-      <div class="history-content">${(item.content || '').replace(/\n/g, '<br>')}</div>
+      <div class="history-content">${rawContent.replace(/\n/g, '<br>')}</div>
     `;
     historyListContainer.appendChild(div);
   });
@@ -67357,6 +67452,166 @@ function syncCloudBackupAuto(force = false, onComplete = null) {
 
     alert('⚠️ 正しい引き継ぎ呪文（NOGAMIN:〜）を貼り付けてください。');
     // 【後方互換用・削除注意】旧仕様のBase64長文呪文（NOGAMIN_SAVE:〜）を保管しているプレイヤーの救済用
+  });
+
+  function drawNogaminTransferQr(canvasEl, payloadStr) {
+    if (!canvasEl) return;
+    const ctx = canvasEl.getContext('2d');
+    const size = canvasEl.width;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    const bytes = new TextEncoder().encode(payloadStr);
+    const gridN = 29;
+    const margin = 16;
+    const cell = (size - margin * 2) / gridN;
+    const matrix = Array.from({ length: gridN }, () => new Array(gridN).fill(0));
+
+    const drawFinder = (ox, oy) => {
+      for (let dy = -1; dy <= 7; dy++) {
+        for (let dx = -1; dx <= 7; dx++) {
+          const x = ox + dx;
+          const y = oy + dy;
+          if (x < 0 || y < 0 || x >= gridN || y >= gridN) continue;
+          const inOuter = dx >= 0 && dx <= 6 && dy >= 0 && dy <= 6;
+          const inHole = dx >= 1 && dx <= 5 && dy >= 1 && dy <= 5;
+          const inCore = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
+          matrix[y][x] = (inCore || (inOuter && !inHole)) ? 1 : 0;
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(gridN - 7, 0);
+    drawFinder(0, gridN - 7);
+
+    let bitIdx = 0;
+    const totalBits = (bytes.length + 2) * 8;
+    const bitStream = new Array();
+    bitStream.push((bytes.length >> 8) & 255, bytes.length & 255);
+    for (let i = 0; i < bytes.length; i++) bitStream.push(bytes[i]);
+
+    for (let y = 0; y < gridN; y++) {
+      for (let x = 0; x < gridN; x++) {
+        const inFinder = (x < 8 && y < 8) || (x >= gridN - 8 && y < 8) || (x < 8 && y >= gridN - 8);
+        if (inFinder) continue;
+        const bByte = bitStream[Math.floor(bitIdx / 8)] || ((bitIdx * 73 + 19) & 255);
+        const bit = (bByte >> (7 - (bitIdx % 8))) & 1;
+        matrix[y][x] = bit;
+        bitIdx++;
+      }
+    }
+
+    ctx.fillStyle = '#090719';
+    for (let y = 0; y < gridN; y++) {
+      for (let x = 0; x < gridN; x++) {
+        if (matrix[y][x]) {
+          ctx.fillRect(Math.floor(margin + x * cell), Math.floor(margin + y * cell), Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+  }
+
+  function decodeNogaminTransferQr(canvasEl) {
+    const ctx = canvasEl.getContext('2d');
+    const size = canvasEl.width;
+    const imgData = ctx.getImageData(0, 0, size, size).data;
+    const gridN = 29;
+    const margin = 16;
+    const cell = (size - margin * 2) / gridN;
+    const bits = new Array();
+
+    for (let y = 0; y < gridN; y++) {
+      for (let x = 0; x < gridN; x++) {
+        const inFinder = (x < 8 && y < 8) || (x >= gridN - 8 && y < 8) || (x < 8 && y >= gridN - 8);
+        if (inFinder) continue;
+        const cx = Math.floor(margin + (x + 0.5) * cell);
+        const cy = Math.floor(margin + (y + 0.5) * cell);
+        const pIdx = (cy * size + cx) * 4;
+        const lum = (imgData[pIdx] + imgData[pIdx + 1] + imgData[pIdx + 2]) / 3;
+        bits.push(lum < 128 ? 1 : 0);
+      }
+    }
+    const readByte = (bPos) => {
+      let v = 0;
+      for (let k = 0; k < 8; k++) v = (v << 1) | (bits[bPos * 8 + k] || 0);
+      return v;
+    };
+    const byteLen = (readByte(0) << 8) | readByte(1);
+    if (byteLen <= 0 || byteLen > 80) return '';
+    const outBytes = new Uint8Array(byteLen);
+    for (let i = 0; i < byteLen; i++) outBytes[i] = readByte(i + 2);
+    return new TextDecoder().decode(outBytes);
+  }
+
+  document.getElementById('showSaveQrBtn')?.addEventListener('click', () => {
+    const myName = (saveData.playerName || '').trim();
+    if (!myName) { alert('⚠️ 先にプレイヤー名を登録してください。'); return; }
+    if (!saveData.spellKey) {
+      saveData.spellKey = Math.random().toString(36).slice(2, 6).toUpperCase();
+      persistSaveData();
+    }
+    const shortSpell = 'NOGAMIN:' + myName + '#' + saveData.spellKey;
+    if (spellArea) spellArea.value = shortSpell;
+    const qrBox = document.getElementById('saveQrPreviewBox');
+    const qrCanvas = document.getElementById('saveQrCanvas');
+    const qrCap = document.getElementById('saveQrCaptionText');
+    if (qrBox && qrCanvas) {
+      drawNogaminTransferQr(qrCanvas, shortSpell);
+      if (qrCap) qrCap.textContent = shortSpell;
+      qrBox.style.display = 'block';
+    }
+    syncCloudBackupAuto(true);
+  });
+
+  document.getElementById('downloadSaveQrBtn')?.addEventListener('click', () => {
+    const qrCanvas = document.getElementById('saveQrCanvas');
+    if (!qrCanvas) return;
+    const dataUrl = qrCanvas.toDataURL('image/png');
+    if (window.NogaminAndroidBridge && typeof window.NogaminAndroidBridge.saveBase64File === 'function') {
+      window.NogaminAndroidBridge.saveBase64File(dataUrl, 'nogamin_transfer_qr.png', 'image/png');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'nogamin_transfer_qr.png';
+    a.click();
+  });
+
+  const qrFileInput = document.getElementById('saveQrFileInput');
+  document.getElementById('scanSaveQrImgBtn')?.addEventListener('click', () => qrFileInput && qrFileInput.click());
+  qrFileInput?.addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        let decodedText = '';
+        if ('BarcodeDetector' in window) {
+          try {
+            const det = new window.BarcodeDetector({ formats: new Array('qr_code') });
+            const codes = await det.detect(img);
+            if (codes && codes.length > 0) decodedText = String(codes[0].rawValue || '').trim();
+          } catch (be) {}
+        }
+        if (!decodedText) {
+          const tmpC = document.createElement('canvas');
+          tmpC.width = 220;
+          tmpC.height = 220;
+          tmpC.getContext('2d').drawImage(img, 0, 0, 220, 220);
+          decodedText = decodeNogaminTransferQr(tmpC);
+        }
+        if (decodedText && decodedText.startsWith('NOGAMIN:')) {
+          if (spellArea) spellArea.value = decodedText;
+          document.getElementById('importSaveSpellBtn')?.click();
+        } else {
+          alert('⚠️ 引き継ぎQRコードを読み取れませんでした。保存したQR画像をそのまま選択してください。');
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   });
 })();
 
@@ -71570,6 +71825,92 @@ function getEquippedTitleObj() {
 
   setTimeout(() => window.syncMissionBadgeIndicator(), 800);
 })();
+
+(function setupDailyTodoChecklist() {
+  const DEFAULT_TODOS = new Array(
+    { id: 'free_roll',  title: '🎰 1日1回 無料錬成を引く',       desc: '毎日朝9:00リセット', action: 'roll' },
+    { id: 'login_b',    title: '📅 ログインボーナス確認',         desc: '連続ログイン減額＆20日宝箱', action: 'login' },
+    { id: 'mission_d',  title: '📋 デイリー任務の報酬受取',       desc: '星屑・宝玉の欠片を獲得', action: 'mission' },
+    { id: 'raid_atk',   title: '🐉 曜日・5属性レイドに出撃',      desc: '毎日属性が切り替わるボス戦', action: 'raid' },
+    { id: 'shop_daily', title: '🛒 商店街の日替わり限定アイテム', desc: '星屑・宝玉（1日3個まで）', action: 'shop' }
+  );
+
+  function isTodoCompleted(item) {
+    const today = typeof getTodayJstStr === 'function' ? getTodayJstStr(0) : '';
+    const k = String(item.checkKey || item.id || '');
+    if (k === 'free_roll') return saveData.lastFreeRollDate === today;
+    if (k === 'login_b') return saveData.lastLoginBonusDate === today;
+    if (k === 'mission_d') {
+      const ms = saveData.missionState || {};
+      return ms.dailyKey === today && Array.isArray(ms.dailyClaimed) && ms.dailyClaimed.length > 0;
+    }
+    if (k === 'raid_atk') {
+      const ms = saveData.missionState || {};
+      return ms.dailyKey === today && (Number(ms.dailyProg && ms.dailyProg.raid) || 0) > 0;
+    }
+    if (k === 'shop_daily') {
+      const dp = (saveData.dailyShopPurchases && saveData.dailyShopPurchases[today]) || {};
+      return Object.values(dp).some(v => Number(v) > 0);
+    }
+    if (k === 'story_ep') {
+      const ms = saveData.missionState || {};
+      return ms.dailyKey === today && (Number(ms.dailyProg && ms.dailyProg.story) || 0) > 0;
+    }
+    if (k === 'arcade_play') {
+      const ms = saveData.missionState || {};
+      return ms.dailyKey === today && (Number(ms.dailyProg && ms.dailyProg.arcade) || 0) > 0;
+    }
+    return false;
+  }
+
+  function jumpTodoAction(act) {
+    document.getElementById('dailyTodoModal')?.classList.remove('open');
+    if (act === 'roll') document.getElementById('roll')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else if (act === 'login') document.getElementById('openLoginBonusBtn')?.click();
+    else if (act === 'mission') document.getElementById('openMissionModalBtn')?.click();
+    else if (act === 'raid') document.querySelector('#raidBannerWrap button')?.click();
+    else if (act === 'shop') document.getElementById('openGachaShopBtn')?.click();
+    else if (act === 'story') document.getElementById('openMainStoryBannerBtn')?.click();
+    else if (act === 'arcade') document.getElementById('openArcadeModalBtn')?.click();
+  }
+
+  window.renderDailyTodoModal = function() {
+    let m = document.getElementById('dailyTodoModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'dailyTodoModal';
+      m.className = 'modal-overlay';
+      m.style.zIndex = '68';
+      m.innerHTML = '<div class="modal-card mission-modal-card" style="max-width:460px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><h2 style="margin:0;color:#ffe34d;font-size:1.05rem;">✅ 今日のやることリスト</h2><span id="todoRemainBadge" style="font-size:0.74rem;color:#82f3f0;font-weight:900;"></span></div><p class="modal-desc" style="font-size:0.72rem;margin-bottom:8px;">毎日朝9:00リセット（シート設定と自動連動）</p><div id="dailyTodoListWrap" class="mission-list-scroll"></div><div class="modal-actions" style="margin-top:8px;"><button type="button" class="btn-cancel" id="closeDailyTodoBtn" style="width:100%;padding:8px;">閉じる</button></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.id === 'closeDailyTodoBtn') m.classList.remove('open'); });
+    }
+    const list = (Array.isArray(window.TODO_MASTER_LIST) && window.TODO_MASTER_LIST.length > 0) ? window.TODO_MASTER_LIST : DEFAULT_TODOS;
+    const wrap = document.getElementById('dailyTodoListWrap');
+    let doneCnt = 0;
+    wrap.innerHTML = list.map((it, idx) => {
+      const done = isTodoCompleted(it);
+      if (done) doneCnt++;
+      return '<div class="mission-row-card ' + (done ? 'claimed' : 'can-claim') + '"><div style="min-width:0;flex:1;"><div style="font-size:0.84rem;font-weight:900;color:#fff;">' + (done ? '✅ ' : '⬜ ') + it.title + '</div><div style="font-size:0.68rem;color:#cbd5e1;margin-top:2px;">' + (it.desc || '') + '</div></div>' + (done ? '<span style="font-size:0.7rem;color:#a8ff78;font-weight:900;">完了</span>' : '<button type="button" class="btn-submit js-todo-go" data-idx="' + idx + '" style="padding:6px 11px;font-size:0.72rem;background:linear-gradient(105deg,#82f3f0,#ffe34d);color:#090719;">移動 ➔</button>') + '</div>';
+    }).join('');
+    const remBadge = document.getElementById('todoRemainBadge');
+    if (remBadge) remBadge.textContent = '達成: ' + doneCnt + ' / ' + list.length;
+    const menuBtn = document.getElementById('openTodoChecklistBtn');
+    if (menuBtn) {
+      const rem = list.length - doneCnt;
+      menuBtn.textContent = rem > 0 ? ('✅ 今日のやること (' + rem + ')') : '✅ 今日のやること (完)';
+    }
+    wrap.querySelectorAll('.js-todo-go').forEach(b => {
+      b.addEventListener('click', () => {
+        const target = list.at(Number(b.dataset.idx));
+        if (target) jumpTodoAction(target.action || target.id);
+      });
+    });
+    m.classList.add('open');
+  };
+
+  document.getElementById('openTodoChecklistBtn')?.addEventListener('click', () => window.renderDailyTodoModal());
+})();
 </script>
 
 <!-- ==================== 🎵 サウンドルーム（プレイヤー＆Admin共通サウンド視聴モーダル） ==================== -->
@@ -74877,6 +75218,12 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
       cols += cw;
     }
     if (nowEl.textContent !== out) nowEl.textContent = out;
+    if (window.NogaminAndroidBridge && typeof window.NogaminAndroidBridge.updateSoundRoomMediaNotification === 'function') {
+      try {
+        const isPlayNow = modal.classList.contains('open') && !!activeSoundId && !isSrPaused;
+        window.NogaminAndroidBridge.updateSoundRoomMediaNotification(modal.classList.contains('open') && !!activeSoundId, srVfdRawText, isPlayNow);
+      } catch (me) {}
+    }
   }
 
   function setVfdDisplayText(txt) {
@@ -78238,7 +78585,149 @@ body.is-apk-pip-mode #srCrtExtOpenBtn {
     }
   });
   document.getElementById('closeSoundRoomBtn')?.addEventListener('click', closeRoom);
+
+  window.handleApkSharedMedia = async function() {
+    if (!window.NogaminAndroidBridge || typeof window.NogaminAndroidBridge.consumeSharedMedia !== 'function') return;
+    let rawJson = '';
+    try { rawJson = String(window.NogaminAndroidBridge.consumeSharedMedia() || '').trim(); } catch (e) {}
+    if (!rawJson) return;
+    let info = null;
+    try { info = JSON.parse(rawJson); } catch (e) {}
+    if (!info || !info.dataUrl) return;
+
+    const mime = String(info.mime || '').toLowerCase();
+    const fName = String(info.name || 'shared_media');
+    if (mime.startsWith('image/')) {
+      if (confirm('📷 共有された画像「' + fName + '」をプレイヤーアイコンに設定しますか？')) {
+        saveData.customAvatar = info.dataUrl;
+        persistSaveData();
+        if (typeof window.syncPlayerAvatarAndPartnerUI === 'function') window.syncPlayerAvatarAndPartnerUI();
+        if (typeof sendOnlineHeartbeat === 'function') sendOnlineHeartbeat();
+        if (typeof celebrate === 'function') celebrate('✨ 共有画像をプレイヤーアイコンに設定しました！');
+      }
+    } else if (mime.startsWith('audio/') || mime.startsWith('video/')) {
+      document.getElementById('openSoundRoomBtn')?.click();
+      const isVid = mime.startsWith('video/');
+      const myLoadSeq = ++srCustomLoadSeq;
+      run5SecPowerOnSequence(async () => {
+        if (!modal.classList.contains('open') || myLoadSeq !== srCustomLoadSeq) return;
+        await playStreamingCustomAudio(info.dataUrl, fName, 'SHARED TAPE', true, 'custom_local_tape', false, myLoadSeq, isVid);
+      });
+    }
+  };
 })();
+
+(function setupLocalPushNotificationController() {
+  const KEY_9AM = 'nogamin_notify_9am_v1';
+  const KEY_STAMINA = 'nogamin_notify_stamina_v1';
+  window._serverNotifyCfg = { all: true, n9am: true, stamina: true };
+
+  const parseFlag = (v, defVal = true) => {
+    if (v === undefined || v === null || v === '') return defVal;
+    return !(v === false || String(v).toUpperCase() === 'OFF' || String(v) === '0');
+  };
+
+  window.isNotifyTypeEnabled = function(kind) {
+    const srv = window._serverNotifyCfg;
+    if (!srv.all) return false;
+    if (kind === '9am') {
+      if (!srv.n9am) return false;
+      try { if (localStorage.getItem(KEY_9AM) === '0') return false; } catch (e) {}
+      return true;
+    }
+    if (kind === 'stamina') {
+      if (!srv.stamina) return false;
+      try { if (localStorage.getItem(KEY_STAMINA) === '0') return false; } catch (e) {}
+      return true;
+    }
+    return false;
+  };
+
+  window.syncGlobalLocalNotifyState = function(maintObj) {
+    if (!maintObj || typeof maintObj !== 'object') return;
+    window._serverNotifyCfg = {
+      all: parseFlag(maintObj.localNotify, true),
+      n9am: parseFlag(maintObj.notify9am, true),
+      stamina: parseFlag(maintObj.notifyStamina, true)
+    };
+    const cb9 = document.getElementById('settingsNotify9amCheckbox');
+    const cbSt = document.getElementById('settingsNotifyStaminaCheckbox');
+    if (cb9) {
+      const allow9 = window._serverNotifyCfg.all && window._serverNotifyCfg.n9am;
+      cb9.disabled = !allow9;
+      cb9.checked = allow9 && window.isNotifyTypeEnabled('9am');
+    }
+    if (cbSt) {
+      const allowSt = window._serverNotifyCfg.all && window._serverNotifyCfg.stamina;
+      cbSt.disabled = !allowSt;
+      cbSt.checked = allowSt && window.isNotifyTypeEnabled('stamina');
+    }
+    window.scheduleNogaminLocalNotifications();
+  };
+
+  window.scheduleNogaminLocalNotifications = function() {
+    const en9 = window.isNotifyTypeEnabled('9am');
+    const enSt = window.isNotifyTypeEnabled('stamina');
+    if (!en9 && !enSt) {
+      if (window.NogaminAndroidBridge && typeof window.NogaminAndroidBridge.cancelScheduledNotifications === 'function') {
+        try { window.NogaminAndroidBridge.cancelScheduledNotifications(); } catch (e) {}
+      }
+      return;
+    }
+
+    let secTo9am = 0;
+    if (en9) {
+      const now = new Date();
+      const next9am = new Date(now.getTime());
+      next9am.setUTCHours(0, 0, 0, 0);
+      if (next9am.getTime() <= now.getTime()) next9am.setUTCDate(next9am.getUTCDate() + 1);
+      secTo9am = Math.max(60, Math.floor((next9am.getTime() - now.getTime()) / 1000));
+    }
+
+    let secToStamina = 0;
+    if (enSt && typeof window.getStoryStaminaInfo === 'function') {
+      const st = window.getStoryStaminaInfo();
+      if (st && st.cur < st.max && st.remainSec > 0) {
+        secToStamina = Math.floor(st.remainSec);
+      }
+    }
+
+    if (window.NogaminAndroidBridge && typeof window.NogaminAndroidBridge.scheduleNotifications === 'function') {
+      try {
+        window.NogaminAndroidBridge.scheduleNotifications(secTo9am, secToStamina);
+      } catch (e) {}
+    }
+  };
+
+  const bindNotifyToggle = (elId, storageKey, kind, labelText) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.checked = window.isNotifyTypeEnabled(kind);
+    el.addEventListener('change', async () => {
+      const srv = window._serverNotifyCfg;
+      if (!srv.all || (kind === '9am' && !srv.n9am) || (kind === 'stamina' && !srv.stamina)) {
+        el.checked = false;
+        celebrate('⚠️ 現在サーバー側（運営設定）で ' + labelText + ' がOFFに設定されています');
+        return;
+      }
+      const nextOn = el.checked;
+      try { localStorage.setItem(storageKey, nextOn ? '1' : '0'); } catch (e) {}
+      if (nextOn && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (e) {}
+      }
+      window.scheduleNogaminLocalNotifications();
+      celebrate((nextOn ? '🔔 ' : '🔕 ') + labelText + ' を' + (nextOn ? 'ON' : 'OFF') + 'にしました');
+    });
+  };
+
+  bindNotifyToggle('settingsNotify9amCheckbox', KEY_9AM, '9am', '朝9:00デイリーリセット通知');
+  bindNotifyToggle('settingsNotifyStaminaCheckbox', KEY_STAMINA, 'stamina', 'ストーリースタミナ全回復通知');
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.scheduleNogaminLocalNotifications();
+  });
+})();
+
 </script>
 
 
@@ -80419,6 +80908,15 @@ window.STORY_MASTER_CACHE = null;
       current: Math.min(maxStamina, Math.max(0, Math.floor(saveData.storyStamina))),
       max: maxStamina
     };
+  };
+
+  window.getStoryStaminaInfo = function() {
+    const st = window.getStoryStaminaState();
+    const missing = Math.max(0, st.max - st.current);
+    const lastAt = Number(saveData.storyStaminaUpdatedAt) || Date.now();
+    const elapsedInTick = Math.max(0, Math.floor((Date.now() - lastAt) / 1000)) % 30;
+    const remainSec = missing > 0 ? Math.max(1, missing * 30 - elapsedInTick) : 0;
+    return { cur: st.current, max: st.max, remainSec: remainSec };
   };
 
   window.refillStoryStaminaFull = function() {

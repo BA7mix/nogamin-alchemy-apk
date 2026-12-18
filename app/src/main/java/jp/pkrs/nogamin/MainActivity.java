@@ -91,18 +91,52 @@ public class MainActivity extends AppCompatActivity {
     private long lastBackPressMs = 0L;
     private boolean isSoundRoomOpenForPip = false;
     private String pendingShortcutTarget = "";
+    private String pendingSharedFileJson = "";
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        if (intent != null && intent.hasExtra("shortcut")) {
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        if (intent.hasExtra("shortcut")) {
             pendingShortcutTarget = String.valueOf(intent.getStringExtra("shortcut"));
             if (webView != null) {
                 webView.evaluateJavascript("if(typeof window.handleApkShortcutLaunch==='function')window.handleApkShortcutLaunch();", null);
             }
         }
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            try {
+                Uri streamUri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                String mime = intent.getType() != null ? intent.getType() : "";
+                if (streamUri != null) {
+                    try (InputStream in = getContentResolver().openInputStream(streamUri)) {
+                        if (in != null) {
+                            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                            byte[] buf = new byte[16384];
+                            int n;
+                            while ((n = in.read(buf)) > 0 && baos.size() < 24 * 1024 * 1024) {
+                                baos.write(buf, 0, n);
+                            }
+                            String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                            String name = streamUri.getLastPathSegment() != null ? streamUri.getLastPathSegment() : "shared_media";
+                            JSONObject obj = new JSONObject();
+                            obj.put("mime", mime);
+                            obj.put("name", name);
+                            obj.put("dataUrl", "data:" + (mime.isEmpty() ? "application/octet-stream" : mime) + ";base64," + b64);
+                            pendingSharedFileJson = obj.toString();
+                            if (webView != null) {
+                                webView.evaluateJavascript("if(typeof window.handleApkSharedMedia==='function')window.handleApkSharedMedia();", null);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
     }
 
     private Runnable volDownResetRunnable = null;
@@ -255,15 +289,103 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public String consumeSharedMedia() {
+            String out = pendingSharedFileJson != null ? pendingSharedFileJson : "";
+            pendingSharedFileJson = "";
+            return out;
+        }
+
+        @JavascriptInterface
+        public void updateSoundRoomMediaNotification(boolean active, String trackTitle, boolean isPlaying) {
+            runOnUiThread(() -> {
+                try {
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm == null) return;
+                    if (!active || !isSoundRoomOpenForPip) {
+                        nm.cancel(8080);
+                        return;
+                    }
+                    String chId = "nogamin_soundroom_media";
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        NotificationChannel ch = new NotificationChannel(chId, "サウンドルーム再生コントロール", NotificationManager.IMPORTANCE_LOW);
+                        nm.createNotificationChannel(ch);
+                    }
+                    int pFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                    PendingIntent prevPi = PendingIntent.getBroadcast(MainActivity.this, 101, new Intent(ACTION_PIP_CTRL).setPackage(getPackageName()).putExtra("cmd", "prev"), pFlags);
+                    PendingIntent togPi = PendingIntent.getBroadcast(MainActivity.this, 102, new Intent(ACTION_PIP_CTRL).setPackage(getPackageName()).putExtra("cmd", "toggle"), pFlags);
+                    PendingIntent nextPi = PendingIntent.getBroadcast(MainActivity.this, 103, new Intent(ACTION_PIP_CTRL).setPackage(getPackageName()).putExtra("cmd", "next"), pFlags);
+
+                    android.app.Notification.Builder nb = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                            ? new android.app.Notification.Builder(MainActivity.this, chId)
+                            : new android.app.Notification.Builder(MainActivity.this);
+                    nb.setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentTitle("🎵 NG-808ES サウンドルーム")
+                      .setContentText(trackTitle != null ? trackTitle : "再生中")
+                      .setOngoing(isPlaying)
+                      .addAction(android.R.drawable.ic_media_previous, "前へ", prevPi)
+                      .addAction(isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, isPlaying ? "一時停止" : "再生", togPi)
+                      .addAction(android.R.drawable.ic_media_next, "次へ", nextPi);
+                    nm.notify(8080, nb.build());
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public String getAppVersionInfo() {
 
             try {
                 SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
                 String sig = prefs.getString("bundle_sig", "bundled");
-                return "{\"verCode\":" + 14 + ",\"verName\":\"6.2.14\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
+                return "{\"verCode\":" + 15 + ",\"verName\":\"6.2.15\",\"otaSig\":\"" + sig.replace("\"", "") + "\"}";
             } catch (Exception e) {
-                return "{\"verCode\":" + 14 + ",\"verName\":\"6.2.14\",\"otaSig\":\"\"}";
+                return "{\"verCode\":" + 15 + ",\"verName\":\"6.2.15\",\"otaSig\":\"\"}";
             }
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallLatestApk(String customUrl) {
+            final String dlUrl = (customUrl != null && customUrl.startsWith("http"))
+                    ? customUrl
+                    : "https://github.com/BA7mix/nogamin-alchemy-apk/releases/latest/download/NOGAGEN_latest.apk";
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "📲 最新APKをダウンロード中...（完了後自動で開きます）", Toast.LENGTH_LONG).show());
+            new Thread(() -> {
+                try {
+                    File updDir = new File(getCacheDir(), "apk_updates");
+                    if (!updDir.exists()) updDir.mkdirs();
+                    File apkFile = new File(updDir, "NOGAGEN_latest.apk");
+                    HttpURLConnection conn = (HttpURLConnection) new URL(dlUrl).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(60000);
+                    try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(apkFile)) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    }
+                    runOnUiThread(() -> {
+                        try {
+                            Uri apkUri = FileProvider.getUriForFile(MainActivity.this, "jp.pkrs.nogamin.fileprovider", apkFile);
+                            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(installIntent);
+                        } catch (Exception ex) {
+                            Intent browserIt = new Intent(Intent.ACTION_VIEW, Uri.parse(dlUrl));
+                            browserIt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(browserIt);
+                        }
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "⚠️ 直接DLに失敗したためブラウザで開きます", Toast.LENGTH_SHORT).show();
+                        try {
+                            Intent browserIt = new Intent(Intent.ACTION_VIEW, Uri.parse(dlUrl));
+                            browserIt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(browserIt);
+                        } catch (Exception ignored) {}
+                    });
+                }
+            }).start();
         }
 
         @JavascriptInterface
@@ -271,6 +393,28 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, "🔄 最新データの更新を確認中...", Toast.LENGTH_SHORT).show();
                 checkAndDownloadOtaUpdate(new File(getFilesDir(), "www"));
+            });
+        }
+
+        @JavascriptInterface
+        public void scheduleNotifications(long delay9amSec, long delayStaminaSec) {
+            runOnUiThread(() -> {
+                try {
+                    mainHandler.removeCallbacksAndMessages("NOGAMIN_NOTIFY");
+                    if (delay9amSec > 0) {
+                        mainHandler.postAtTime(() -> showLocalNotification("🌅 朝9:00 デイリーリセット！", "無料錬成・ログボ・曜日レイドが更新されました！"), "NOGAMIN_NOTIFY", android.os.SystemClock.uptimeMillis() + Math.min(delay9amSec * 1000L, 86400000L));
+                    }
+                    if (delayStaminaSec > 0) {
+                        mainHandler.postAtTime(() -> showLocalNotification("⚡ ストーリースタミナ全回復！", "探索スタミナが100/100に回復しました！"), "NOGAMIN_NOTIFY", android.os.SystemClock.uptimeMillis() + Math.min(delayStaminaSec * 1000L, 43200000L));
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelScheduledNotifications() {
+            runOnUiThread(() -> {
+                try { mainHandler.removeCallbacksAndMessages("NOGAMIN_NOTIFY"); } catch (Exception ignored) {}
             });
         }
 
@@ -349,10 +493,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (getIntent() != null && getIntent().hasExtra("shortcut")) {
-            pendingShortcutTarget = String.valueOf(getIntent().getStringExtra("shortcut"));
-        }
+        handleIncomingIntent(getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+
         getWindow().setStatusBarColor(Color.parseColor("#070614"));
         getWindow().setNavigationBarColor(Color.parseColor("#070614"));
         applyImmersiveSystemBars();
@@ -415,7 +559,7 @@ public class MainActivity extends AppCompatActivity {
         });
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.14");
+        s.setMediaPlaybackRequiresUserGesture(false); s.setUserAgentString(s.getUserAgentString() + " NogaminAPK/6.2.15");
         s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true);
         s.setSupportZoom(true); s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
@@ -517,7 +661,7 @@ public class MainActivity extends AppCompatActivity {
     private void ensureInitialAssetsCopied(File wwwDir) {
         if (!wwwDir.exists()) wwwDir.mkdirs();
         SharedPreferences prefs = getSharedPreferences("nogamin_ota", MODE_PRIVATE);
-        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 14;
+        int savedVer = prefs.getInt("apk_ver_code", 0); int curVer = 15;
         File idxFile = new File(wwwDir, "index.html");
         if (savedVer == curVer && idxFile.exists() && idxFile.length() > 1000) return;
         prefs.edit().putInt("apk_ver_code", curVer).remove("bundle_sig").apply();
