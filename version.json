@@ -1,0 +1,10 @@
+{
+    "abccVer":  "ABCC_v1",
+    "bumpMajor":  false,
+    "major":  6,
+    "minor":  8,
+    "patch":  0,
+    "versionName":  "6.8.00",
+    "apkVersionCode":  60800,
+    "releaseNote":  "Android APK (v6.8.00) ビルドを公開しました。"
+}

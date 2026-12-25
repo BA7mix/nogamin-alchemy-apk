@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="sc_fishing"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/sc_fishing_short"
+        android:shortcutLongLabel="@string/sc_fishing_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="jp.pkrs.nogamin"
+            android:targetClass="jp.pkrs.nogamin.MainActivity">
+            <extra android:name="shortcut" android:value="fishing" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_sound"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/sc_sound_short"
+        android:shortcutLongLabel="@string/sc_sound_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="jp.pkrs.nogamin"
+            android:targetClass="jp.pkrs.nogamin.MainActivity">
+            <extra android:name="shortcut" android:value="sound" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sc_story"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/sc_story_short"
+        android:shortcutLongLabel="@string/sc_story_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="jp.pkrs.nogamin"
+            android:targetClass="jp.pkrs.nogamin.MainActivity">
+            <extra android:name="shortcut" android:value="story" />
+        </intent>
+    </shortcut>
+</shortcuts>

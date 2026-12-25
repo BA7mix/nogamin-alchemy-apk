@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">のがみん ALCHEMY VI</string>
+    <string name="sc_fishing_short">無限錬成湖</string>
+    <string name="sc_fishing_long">無限錬成湖フィッシング</string>
+    <string name="sc_sound_short">サウンドルーム</string>
+    <string name="sc_sound_long">サウンドルームを開く</string>
+    <string name="sc_story_short">ストーリー</string>
+    <string name="sc_story_long">メインストーリー記録書</string>
+</resources>

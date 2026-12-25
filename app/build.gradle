@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'jp.pkrs.nogamin'
+    compileSdk 34
+    defaultConfig {
+        applicationId "jp.pkrs.nogamin"
+        minSdk 24
+        targetSdk 34
+        versionCode 60800
+        versionName "6.8.00"
+    }
+    signingConfigs {
+        nogaminFixed {
+            def ksFile = file('nogamin_signing.keystore')
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword 'nogamin2026vi'
+                keyAlias 'nogamin_key'
+                keyPassword 'nogamin2026vi'
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (file('nogamin_signing.keystore').exists()) {
+                signingConfig signingConfigs.nogaminFixed
+            }
+        }
+        release {
+            minifyEnabled false
+            if (file('nogamin_signing.keystore').exists()) {
+                signingConfig signingConfigs.nogaminFixed
+            }
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.activity:activity:1.9.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
